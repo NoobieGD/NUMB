@@ -9,5 +9,7 @@ if exist ".venv\Scripts\python.exe" (
 ) else if exist ".directml\Scripts\python.exe" (
     ".directml\Scripts\python.exe" -B start.py serve %*
 ) else (
-    call Start-NOTAI.cmd %*
+    python -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul
+    if errorlevel 1 (py -3 -B start.py serve %*) else (python -B start.py serve %*)
 )
+if errorlevel 1 pause

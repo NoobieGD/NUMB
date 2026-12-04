@@ -1,5 +1,6 @@
 import contextlib
 import math
+import os
 import random
 import time
 from pathlib import Path
@@ -92,6 +93,8 @@ def directml():
 
 
 def choose_device(name):
+    if name == "auto":
+        name = os.environ.get("NUMB_AUTO_DEVICE", "auto")
     if name in {"auto", "cuda"} and torch.cuda.is_available():
         return torch.device("cuda")
     if name in {"auto", "mps"} and torch.backends.mps.is_available():
@@ -103,7 +106,7 @@ def choose_device(name):
         if backend:
             return backend.device()
         if name == "directml":
-            raise ValueError("DirectML is unavailable. Use Start-NOTAI-GPU.cmd with the DirectML environment installed.")
+            raise ValueError("DirectML is unavailable. Use Start-NUMB-GPU.cmd with the DirectML environment installed.")
     if name in {"auto", "cpu"}:
         return torch.device("cpu")
     raise ValueError(f"{name.upper()} is unavailable in this PyTorch installation.")

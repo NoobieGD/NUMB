@@ -167,7 +167,7 @@ Use `python start.py --help` or `python start.py train --help` for the flags. Us
 The browser connects to `127.0.0.1`. Training and inference run on your computer. Conversation history, voice profiles, corpus indexes, and checkpoints stay in **.notai** by default. Keep or back up this folder to retain them. Generated replies appear as plain text in the local UI.
 ### Windows GPU without CUDA
 
-On Windows, open **Start-NUMB-GPU.cmd** and select **Windows GPU (DirectML)** in Train. The Desktop GPU launcher uses a separate Python environment. The portable copy uses its bundled runtime. Both GPU launchers prefer port **8766**.
+On Windows, open **Start-NUMB-GPU.cmd** and keep **Training device → Auto**. The launcher checks installed Python environments for working CUDA, Intel XPU, and DirectML backends, then starts NUMB with the best available option in that order. It uses port **8766** by default. Install a compatible PyTorch GPU build in `.venv` or follow the DirectML setup below if none is detected.
 
 To set up that environment on another PC, use Python 3.12 to create a virtual environment named `.directml` in the NUMB folder. Install `torch-directml` using that environment’s Python. DirectML runs in float32 for NUMB. The **Intel GPU (XPU)** choice is for hardware supported by an XPU-enabled PyTorch build.
 
