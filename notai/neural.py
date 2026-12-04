@@ -557,7 +557,7 @@ def load(path, device, record=None):
 
 @torch.no_grad()
 def decode(loaded, prompt, history, system, evidence, options, count, accept=None, transcript=False,
-           dialogue=False):
+           dialogue=False, constrain_words=True):
     model, tokenizer, device = loaded
     conversation = tuple((turn["role"], turn["text"]) for turn in history)
     primary = pack_prefix(tokenizer, model.context, prompt, evidence, system, conversation)
@@ -593,7 +593,7 @@ def decode(loaded, prompt, history, system, evidence, options, count, accept=Non
     contexts = {}
     rng = torch.Generator(device=device if device.type == "cuda" else "cpu").manual_seed(options["seed"])
     drafts = []
-    word_decoder = WordDecoder(tokenizer, prompt, evidence) if getattr(tokenizer, "lexicon", ()) else None
+    word_decoder = WordDecoder(tokenizer, prompt, evidence) if constrain_words and getattr(tokenizer, "lexicon", ()) else None
     bounds = [index for index, symbol in enumerate(tokenizer.symbols)
               if index >= BYTE and (b"\n" in symbol or b"\r" in symbol or b"[" in symbol)] if transcript else []
     start_pieces = [index for index, symbol in enumerate(tokenizer.symbols)

@@ -103,6 +103,7 @@ def chat_options(values):
         "alteration": bounded(values, "alteration", DEFAULT_ALTERATION, 0, 100),
         "editor_follow_prompt": bool(values.get("editor_follow_prompt", True)),
         "history": bool(values.get("history", True)),
+        "force_reply": values.get("force_reply") is True,
         "temperature": bounded(values, "temperature", .35, 0, 2, float),
         "top_k": bounded(values, "top_k", 32, 1, 256),
         "max_tokens": bounded(values, "max_tokens", 160, 12, 768),
@@ -894,6 +895,10 @@ class Workshop:
                 system = "" if dialogue and opts["system"] == BASE_STYLE else opts["system"]
                 samples = decode(self.loaded[1], query, history, system, notes, opts, number,
                                  transcript=transcript, dialogue=dialogue)
+                if opts["force_reply"] and not any(edit_words(text) for text, _ in samples):
+                    retry = {**opts, "temperature": max(.3, opts["temperature"])}
+                    samples = decode(self.loaded[1], query, history, system, notes, retry, 2,
+                                     transcript=transcript, dialogue=dialogue, constrain_words=False)
             else:
                 from .transformer import generate
 
@@ -902,8 +907,12 @@ class Workshop:
         finally:
             TORCH_GATE.release()
         accepted = [sample for sample in samples if acceptable(sample[0])]
-        candidates = accepted or ([sample for sample in samples if edit_words(sample[0])] if keep_draft else [])
+        candidates = accepted or ([sample for sample in samples if edit_words(sample[0])]
+                                  if keep_draft or opts["force_reply"] else [])
         if not candidates:
+            if opts["force_reply"]:
+                return {"text": "Could you try asking that a different way?", "sources": [], "context_sources": [],
+                        "needs_context": True, "looked_at": looked_at, "drafts": number, "method": "Clarification"}
             return unsupported(number)
         text, produced = max(candidates, key=lambda sample: (
             max(-1, draft_score(sample[0], query)) + len(set(key_terms(sample[0])) & topic_words) * .5))
@@ -911,7 +920,7 @@ class Workshop:
                 "generator_id": generator["id"], "sources": [], "context_sources": self.reference_list(refs),
                 "looked_at": looked_at, "drafts": number, "decoding": "checked" if accepted else "draft",
                 "needs_context": not accepted,
-                "method": "NOTAI Transformer generation" if accepted else "NOTAI model draft"}
+                "method": "NOTAI Transformer generation" if accepted else "Unverified model draft"}
 
     @staticmethod
     def focus_decoder_context(query, notes):

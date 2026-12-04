@@ -48,7 +48,7 @@ function modelTitle(model) {
 const phaseNames = {idle: "Idle", running: "Running", stopping: "Stopping", finished: "Saved", failed: "Failed", cancelled: "Stopped"};
 const formatNumber = new Intl.NumberFormat();
 const compact = new Intl.NumberFormat(undefined, {notation: "compact", maximumFractionDigits: 2});
-const settingInputs = ["effort", "mode", "chat-engine", "context-match", "system", "temperature", "top-k", "max-tokens", "chat-seed", "use-history"];
+const settingInputs = ["effort", "mode", "chat-engine", "context-match", "system", "temperature", "top-k", "max-tokens", "chat-seed", "use-history", "force-reply"];
 const state = {info: null, hardware: null, models: [], profiles: [], chats: [], active: null, job: null,
                view: "chat", busy: false, generation: 0, resume: null, retryAssistant: false};
 let toastTimer;
@@ -379,7 +379,7 @@ function chatSettings() {
             chat_engine: $("chat-engine").value, context_match: $("context-match").value, system: $("system").value,
             temperature: $("temperature").value, top_k: $("top-k").value, max_tokens: $("max-tokens").value,
             seed: $("chat-seed").value, history: $("use-history").checked, alteration: Number($("alteration").value),
-            editor_follow_prompt: $("editor-follow-prompt").checked};
+            editor_follow_prompt: $("editor-follow-prompt").checked, force_reply: $("force-reply").checked};
 }
 
 function saveSettings() {

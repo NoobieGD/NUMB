@@ -2,6 +2,7 @@
 
 import getpass
 import hmac
+import ipaddress
 import json
 import mimetypes
 import re
@@ -64,7 +65,7 @@ class SharedModel:
             self.loaded = load_for_chat(path, device, record)
         self.dialogue = dialogue
 
-    def reply(self, prompt, history):
+    def reply(self, prompt, history, force_reply=False):
         options = chat_options({"max_tokens": 96, "temperature": .35})
         system = "" if self.dialogue else BASE_STYLE
         if self.modern:
@@ -72,12 +73,17 @@ class SharedModel:
 
             candidates = [s for s, _ in decode(self.loaded, prompt, history, system, "", options, 2,
                                                  dialogue=self.dialogue)]
+            if force_reply and not any(reply_words(text) for text in candidates):
+                candidates = [s for s, _ in decode(self.loaded, prompt, history, system, "", options, 2,
+                                                    dialogue=self.dialogue, constrain_words=False)]
         else:
             from .transformer import generate
 
             candidates = [clean_reply(s) for s in generate(self.loaded, prompt, history, system, [], options, 2)]
         candidates = [s for s in candidates if reply_words(s)]
         if not candidates:
+            if force_reply:
+                return "Could you try asking that a different way?"
             return "This model couldn’t generate a reply. Try a shorter prompt."
         return CONTACT.sub("[redacted]", max(candidates, key=lambda s: draft_score(s, prompt)))[:4000]
 
@@ -108,11 +114,16 @@ class ShareServer(ThreadingHTTPServer):
         self.login_lock = threading.Lock()
         self.recent_failures = {}
         self.context = context
+        self.tunnel = None
         super().__init__(address, GuestHandler)
         scheme = "https" if context else "http"
         self.origins = {f"{host}:{self.server_port}": f"{scheme}://{host}:{self.server_port}" for host in hosts}
         if public_origin:
             self.origins[urlsplit(public_origin).netloc] = public_origin
+
+    def service_actions(self):
+        if self.tunnel and self.tunnel.process.poll() is not None:
+            raise RuntimeError("The Internet tunnel stopped. Restart hosting to create a new link.")
 
     def get_request(self):
         conn, address = super().get_request()
@@ -189,7 +200,7 @@ class ShareServer(ThreadingHTTPServer):
             item = self.tickets.pop(token, None)
             return self.downloads[item[0]] if item and item[1] > time.monotonic() else None
 
-    def reply(self, selection, prompt, history):
+    def reply(self, selection, prompt, history, force_reply=False):
         if self.loaded_id != selection:
             self.loaded = None
             self.loaded_id = None
@@ -197,7 +208,7 @@ class ShareServer(ThreadingHTTPServer):
             self.event(f"Loading model slot {selection}")
             self.loaded = SharedModel(path, self.device, dialogue)
             self.loaded_id = selection
-        return self.loaded.reply(prompt, history)
+        return self.loaded.reply(prompt, history, force_reply)
 
     def event(self, summary, content=None):
         display = f" · {safe_console(content)}" if self.log_content and content else ""
@@ -211,6 +222,18 @@ class ShareServer(ThreadingHTTPServer):
 class GuestHandler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
+
+    def login_address(self):
+        source = self.client_address[0]
+        tunnel = self.server.tunnel
+        if source == "127.0.0.1" and tunnel and self.headers.get("Host") == urlsplit(tunnel.url).netloc:
+            try:
+                # The tunnel overwrites this header. Never use it for LAN or
+                # direct access, and keep it out of application logging.
+                return str(ipaddress.ip_address(self.headers.get("CF-Connecting-IP", "")))
+            except ValueError:
+                pass
+        return source
 
     def send_data(self, status, data, mime):
         self.send_response_only(status)
@@ -286,7 +309,7 @@ class GuestHandler(BaseHTTPRequestHandler):
                 password = data.get("password", "")
                 if not isinstance(password, str) or len(password) > 256:
                     raise ValueError
-                status = self.server.login(password, self.client_address[0])
+                status = self.server.login(password, self.login_address())
                 if status == 200:
                     token = self.server.new_session()
                     alias = self.server.guest("Bearer " + token)
@@ -348,7 +371,7 @@ class GuestHandler(BaseHTTPRequestHandler):
         try:
             started = time.monotonic()
             self.server.event(f"{guest} prompted model slot {selection}", prompt)
-            reply = self.server.reply(selection, prompt.strip(), history)
+            reply = self.server.reply(selection, prompt.strip(), history, data.get("force_reply") is True)
         except Exception:
             self.server.event(f"Model slot {selection} failed to generate a reply")
             self.send_json(500, {"error": "The host model could not finish this reply."})
@@ -425,8 +448,12 @@ def share(args):
         args.room = answer_yes("Enable a shared guest chat room?")
         args.downloads = answer_yes("Let guests download the inference weights?")
         args.quiet_content = input("Show redacted prompts and replies in this console? [Y/n]: ").strip().lower() in {"n", "no"}
-        args.lan = answer_yes("Allow devices on your local network?")
-        args.public_origin = input("HTTPS reverse proxy URL (optional): ").strip()
+        args.internet = answer_yes("Create an Internet link for guests on other networks?")
+        if args.internet:
+            args.no_password = answer_yes("Allow anyone with that link to join without a password?")
+        else:
+            args.lan = answer_yes("Allow devices on your local network?")
+            args.public_origin = input("HTTPS reverse proxy URL (optional): ").strip()
         if args.lan:
             args.cert = input("TLS certificate path (optional, required for LAN passwords): ").strip()
             if args.cert:
@@ -438,6 +465,8 @@ def share(args):
             args.port = int(port)
     if not 0 <= args.port <= 65535:
         raise ValueError("Use a port between 0 and 65535.")
+    if args.internet and any((args.lan, args.cert, args.key, args.public_origin)):
+        raise ValueError("Internet link mode uses its own HTTPS tunnel. Enable it without LAN, TLS, or proxy flags.")
     identifiers = list(dict.fromkeys(item.strip() for item in (args.model or NEURAL_STARTER_ID).split(",") if item.strip()))
     if not 1 <= len(identifiers) <= 5:
         raise ValueError("Share between one and five model folders.")
@@ -449,7 +478,13 @@ def share(args):
             if label:
                 entry = entry[0], CONTACT.sub("[redacted]", label)[:70], entry[2]
         models[str(index)] = entry
-    password = "" if args.no_password else getpass.getpass("Guest password (Enter for open access): ")
+    generated = False
+    password = "" if args.no_password else getpass.getpass(
+        "Guest password (Enter to generate one): " if args.internet else "Guest password (Enter for open access): "
+    )
+    if args.internet and not args.no_password and not password:
+        password = secrets.token_urlsafe(15)
+        generated = True
     if len(password) > 256:
         raise ValueError("Use a password of up to 256 characters.")
     context = None
@@ -478,7 +513,7 @@ def share(args):
         raise ValueError("Select public listing to use a shared directory.")
     if directory and urlsplit(directory).scheme != "https" and urlsplit(directory).hostname not in ("localhost", "127.0.0.1"):
         raise ValueError("A remote directory needs an HTTPS reverse proxy to protect its publishing key.")
-    if directory and not public and not args.lan and urlsplit(directory).hostname not in ("localhost", "127.0.0.1"):
+    if directory and not public and not args.lan and not args.internet and urlsplit(directory).hostname not in ("localhost", "127.0.0.1"):
         raise ValueError("Set an HTTPS guest link before listing this server in a remote directory.")
     directory_key = getpass.getpass("Directory publishing key: ") if directory else ""
     name = CONTACT.sub("[redacted]", (args.name or "NUMB server").strip())[:70] or "NUMB server"
@@ -491,8 +526,19 @@ def share(args):
         server = stack.enter_context(ShareServer(("0.0.0.0" if args.lan else "127.0.0.1", args.port),
                      models, args.device, name, description, args.room, password, hosts, public, context,
                      log_content=not args.quiet_content, downloads=downloads))
-        for url in sorted(set(server.origins.values())):
-            print(f"Guest link: {url}", flush=True)
+        if args.internet:
+            from .tunnel import InternetTunnel, executable
+
+            print("Opening the Internet tunnel…", flush=True)
+            server.tunnel = stack.enter_context(InternetTunnel(executable(home), server.server_port, args.tunnel_protocol))
+            public = server.tunnel.url
+            server.origins[urlsplit(public).netloc] = public
+            print(f"Internet guest link: {public}", flush=True)
+            if generated:
+                print(f"Guest password: {password}", flush=True)
+        else:
+            for url in sorted(set(server.origins.values())):
+                print(f"Guest link: {url}", flush=True)
         print(f"{len(models)} model(s) · {'listed' if args.listed else 'unlisted'} · "
               f"{'password required' if password else 'open access'} · {'room enabled' if args.room else 'room off'} · "
               f"{'downloads enabled' if downloads else 'downloads off'}")

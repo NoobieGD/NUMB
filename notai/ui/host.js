@@ -105,7 +105,8 @@ byId("guest-form").onsubmit = action(async () => {
     const model = models.value;
     const history = chats.get(model) || [];
     try {
-        const reply = await post("/reply", {model, prompt, history: history.slice(-6).map(({role, text}) => ({role, text: text.slice(0, 1200)}))});
+        const reply = await post("/reply", {model, prompt, force_reply: byId("guest-force-reply").checked,
+            history: history.slice(-6).map(({role, text}) => ({role, text: text.slice(0, 1200)}))});
         chats.set(model, [...history, {role: "user", text: prompt}, {role: "assistant", text: reply.text}]);
         if (input.value.trim() === prompt) input.value = "";
         showChat();

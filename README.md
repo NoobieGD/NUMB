@@ -1,4 +1,4 @@
-# NUMB 1.0.2
+# NUMB 1.0.3
 
 **Noobie's Unethical Model Base** is a local Python app for training and chatting with your own text models.
 
@@ -73,6 +73,14 @@ Streaming saves a partial checkpoint every 1,000 batches. Resume re-reads the in
 1. Run **Host-NUMB.cmd**. Enter the folder IDs shown in **Models**, separated by commas to share several. Enter a public name and a description, and choose whether to list the server, require a password, enable the guest room, allow weight downloads, and show message content on the console.
 2. Share a guest URL printed in the console, or choose **Servers → Join** from a listed card. Each tab has its own model chats and sessions. The optional guest room lets guests talk to one another under temporary aliases.
 3. Use **Download models** to get individual inference weights or a ZIP with every shared model. Password protected hosts require the password before downloads. Import an individual file on desktop with `python start.py import-weights numb-model-1.pt --name "My downloaded model"`. Refresh the Models view afterward.
+
+**Guests on other networks:** answer Yes to **Create an Internet link** in `Host-NUMB.cmd` and share the HTTPS URL it prints. The wizard generates a password if you press Enter, unless you explicitly choose open access. Keep the host running while guests use it. Windows x64 downloads a checksum-verified Cloudflare client when needed. Other platforms can use `cloudflared` on PATH. The temporary link changes when you restart hosting. [Cloudflare Quick Tunnel documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
+A brand-new link can take time to resolve on some DNS providers. If a browser says it cannot find the address, keep the host running and retry the same link. Restarting creates a different address.
+
+From a terminal, use `Host-NUMB.cmd --models starter-neural --internet`. If your network blocks the default TCP tunnel, try `--tunnel-protocol quic`. The tunnel requires outbound port 7844. [Cloudflare firewall requirements](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)
+
+**Always show a draft** is available in desktop chat settings and in the guest interface. It allows unverified generated drafts and retries if the Transformer initially produces no readable text. Connection and hardware failures still display an error.
 
 **Public listing** makes the card discoverable. **Unlisted** keeps it off the directory and guests can still use the link. A password controls access independently. The default launcher binds locally. For LAN access, enable local network binding. LAN hosting with a password requires a TLS certificate and private key. For internet access, use an HTTPS reverse proxy or tunnel that forwards requests to the local guest port and preserves the public Host and Origin. Enter its public HTTPS origin in the wizard. Keep the host running while guests use it.
 

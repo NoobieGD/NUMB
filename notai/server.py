@@ -208,6 +208,8 @@ def argument_parser():
     host.add_argument("--name")
     host.add_argument("--description")
     host.add_argument("--lan", action="store_true")
+    host.add_argument("--internet", action="store_true", help="create a temporary public HTTPS guest link")
+    host.add_argument("--tunnel-protocol", choices=["http2", "quic"], default="http2")
     host.add_argument("--listed", action="store_true")
     host.add_argument("--room", action="store_true")
     host.add_argument("--setup", action="store_true", help="ask for the server settings interactively")

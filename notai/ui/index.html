@@ -14,7 +14,7 @@
     <aside class="sidebar" aria-label="Workspace navigation">
       <a class="brand" href="#chat" aria-label="NUMB home" title="Noobie's Unethical Model Base">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.0.2</b>
+        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.0.3</b>
       </a>
       <nav class="tabs" aria-label="Views">
         <button data-view="chat" class="selected"><span aria-hidden="true">◫</span>Chat</button>
@@ -151,6 +151,8 @@
                 <label>Seed<input id="chat-seed" type="number" step="1" min="0" max="4294967295" placeholder="Random"></label>
               </div>
               <label class="check"><input id="use-history" type="checkbox" checked> Use recent conversation</label>
+              <label class="check"><input id="force-reply" type="checkbox"> Always show a draft</label>
+              <p class="hint">Show the Transformer’s best draft even if it fails the relevance check.</p>
             </details>
           </aside>
         </div>
@@ -328,7 +330,7 @@
               <label>Server URL<input type="url" id="join-server-url" placeholder="http://127.0.0.1:8770" required></label>
               <button class="primary" type="submit">Join server</button>
             </form>
-            <p class="hint">Run Host-NUMB.cmd to share models. An unlisted server is accessible by its link.</p>
+            <p class="hint">Run Host-NUMB.cmd to share models. Choose Internet link to let guests join from other networks.</p>
           </section>
         </div></div>
       </section>
