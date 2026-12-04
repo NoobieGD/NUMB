@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
+import zipfile
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
@@ -80,6 +81,8 @@ def copy_checkpoints(source, destination, manifest):
             continue
         target = destination / filename
         shutil.copyfile(checkpoint, target)
+        if not zipfile.is_zipfile(target):
+            raise ValueError(f"{filename} uses an older serialization format. Re-save it in a trusted installation before importing.")
         try:
             weights = torch.load(target, map_location="cpu", weights_only=True)
             if weights["size"] != manifest["size"]:

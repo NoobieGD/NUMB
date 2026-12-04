@@ -1,4 +1,4 @@
-# NUMB 1.0.1
+# NUMB 1.0.2
 
 **Noobie's Unethical Model Base** is a local Python app for training and chatting with your own text models.
 
@@ -172,6 +172,12 @@ Use `python start.py --help` or `python start.py train --help` for the flags. Us
 
 The browser connects to `127.0.0.1`. Training and inference run on your computer. Conversation history, voice profiles, corpus indexes, and checkpoints stay in **.notai** by default. Keep or back up this folder to retain them. Generated replies appear as plain text in the local UI.
 ### Windows GPU without CUDA
+
+The **Windows GPU** ZIP includes a portable Python environment with PyTorch 2.4.1 and Microsoft DirectML. Extract the entire ZIP and run **Start-NUMB-GPU.cmd**. No separate Python or GPU backend install is needed to try DirectML on a supported Windows x64 PC. If Windows reports missing Microsoft Visual C++ DLLs, install the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vc14/vc_redist.x64.exe).
+
+Run **Install-NUMB-GPU.cmd** to view the graphics adapter and installed driver, open official driver downloads or Windows Update, and install a backend. The menu fetches NVIDIA CUDA or Intel XPU builds of PyTorch on demand into separate environments. AMD and other compatible DirectX 12 devices can use the bundled DirectML backend. The GPU launcher tests each installed backend before choosing CUDA, XPU, or DirectML in that order. Use `Start-NUMB-GPU.cmd --check` to test without launching.
+
+GPU display drivers are system software. Install your PC maker's recommended driver, Windows Update's driver, or the appropriate official [NVIDIA](https://www.nvidia.com/drivers/), [AMD](https://www.amd.com/en/support/download/drivers.html), or [Intel](https://www.intel.com/content/www/us/en/support/detect.html) driver. Check [PyTorch CUDA builds](https://pytorch.org/get-started/previous-versions/) or [supported Intel GPUs](https://docs.pytorch.org/docs/stable/notes/get_start_xpu.html) before selecting a backend.
 
 On Windows, open **Start-NUMB-GPU.cmd** and keep **Training device → Auto**. The launcher checks installed Python environments for working CUDA, Intel XPU, and DirectML backends, then starts NUMB with the best available option in that order. It uses port **8766** by default. Install a compatible PyTorch GPU build in `.venv` or follow the DirectML setup below if none is detected.
 

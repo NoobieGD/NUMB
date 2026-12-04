@@ -2,6 +2,9 @@
 .venv/
 .directml/
 .directml-python/
+.numb-cuda*/
+.numb-xpu/
+.numb-update-sha256
 runtime/
 my-data/*
 !my-data/.keep

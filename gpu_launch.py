@@ -30,10 +30,13 @@ print(json.dumps(devices))
 
 def main():
     if sys.argv[1:] in (["--help"], ["-h"]):
-        print("Start-NUMB-GPU probes installed CUDA, Intel XPU, and DirectML environments.")
+        print("Start-NUMB-GPU probes CUDA, Intel XPU, and DirectML. Use --check to test without starting NUMB.")
         return 0
-    paths = [ROOT / location for location in (".venv/Scripts/python.exe", "runtime/python/python.exe",
-                                              ".directml/Scripts/python.exe")]
+    paths = [ROOT / location for location in (
+        ".numb-cuda128/Scripts/python.exe", ".numb-cuda126/Scripts/python.exe",
+        ".numb-xpu/Scripts/python.exe", ".venv/Scripts/python.exe",
+        "runtime/python/python.exe", ".directml/Scripts/python.exe",
+    )]
     paths.append(Path(sys.executable))
     system = shutil.which("python")
     if system and "WindowsApps" not in system:
@@ -52,9 +55,13 @@ def main():
         except (OSError, ValueError, IndexError, subprocess.SubprocessError):
             continue
     if not candidates:
-        print("No installed GPU backend passed a training check. See README.md for CUDA, XPU, or DirectML setup.")
+        print("No GPU backend passed the training check. Run Install-NUMB-GPU.cmd for driver and backend setup.")
         return 1
     _, python, backend, label = min(candidates, key=lambda item: item[0])
+    if sys.argv[1:] == ["--check"]:
+        for _, name in dict.fromkeys((item[2], item[3]) for item in candidates):
+            print(f"Passed GPU training check: {name}")
+        return 0
     print(f"Using {label} for Auto training in this session.", flush=True)
     env["NUMB_AUTO_DEVICE"] = backend
     return subprocess.call([str(python), "-B", "start.py", "serve", "--port", "8766", *sys.argv[1:]], cwd=ROOT, env=env)
