@@ -1,4 +1,4 @@
-# NUMB 1.0
+# NUMB 1.0.1
 
 **Noobie's Unethical Model Base** is a local Python app for training and chatting with your own text models.
 
@@ -24,6 +24,16 @@ Question: What color is Rowan’s map?
 **Generate from model** is the default. The Transformer uses its saved weights, your message, and recent chat. It checks generated drafts for transcript headers, repetition, and relevance. A checkpoint trained on raw chat logs may still struggle to answer new questions. Choose **Generate with context** to bring in passages from the selected model’s files, or **Quote training passages** to read the original text.
 
 ## Local Assistant
+
+Choose the **Windows + Local Assistant** ZIP in GitHub Releases to get the Qwen weights and llama.cpp runtime together. Extract the entire archive, then run **Start-NUMB.cmd**. The download includes the assistant, while Python and PyTorch installation follow the normal desktop setup instructions.
+
+## Import a model from an older installation
+
+Open **Models → Import an older model**. Choose one folder under the old installation's `.notai/models` directory. It should contain `model.json` and `corpus.sqlite3`, plus `latest.pt` for a Transformer. NUMB creates a new copy with its own ID and keeps the original files in place. The import keeps the saved corpus and available training state. Resume still needs the original training files. Import folders only from installations you trust.
+
+The CLI equivalent is `python start.py import-model "path/to/saved-model"`. For a standalone weights file downloaded from a NUMB host, use `import-weights` instead.
+
+### Using Local Assistant
 
 Choose **Local Assistant** in the responder menu to use the optional pretrained **Qwen3.5-2B** engine on its own. It runs on your CPU through llama.cpp. **NUMB + Local Assistant editor** uses the selected Transformer to write a draft. Local Assistant revises that draft using relevant excerpts from the selected model’s training library. If only a weak match is available, the editor uses it as a style sample.
 

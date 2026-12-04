@@ -816,6 +816,21 @@ function renderJobTiming(job) {
 }
 
 function bind() {
+    $("pick-model-folder").onclick = safe(async () => {
+        const {folder} = await api("pick", {initial: $("import-model-folder").value.trim()});
+        if (folder) $("import-model-folder").value = folder;
+    });
+    $("import-model-form").onsubmit = safe(async (event) => {
+        event.preventDefault();
+        const submit = $("import-model-form").querySelector('[type="submit"]');
+        if (submit.disabled) return;
+        submit.disabled = true;
+        try {
+            const result = await api("import-model", {folder: $("import-model-folder").value.trim()});
+            await reloadModels();
+            toast("Imported model " + result.id);
+        } finally { submit.disabled = false; }
+    });
     $("directory-form").onsubmit = (event) => { event.preventDefault(); refreshServers(); };
     $("join-server-form").onsubmit = safe((event) => {
         event.preventDefault();

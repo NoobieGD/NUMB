@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import APP_VERSION
+
 from .assistant import install_assistant
 from .config import ROOT, STARTER_ID
 from .directory import local_servers
@@ -116,6 +118,9 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             if path == "/api/inspect":
                 result = app.inspect(body)
+            elif path == "/api/import-model":
+                from .import_model import import_model
+                result = {"id": import_model(app, body.get("folder", ""))}
             elif path == "/api/train":
                 result = app.start(body, resume=body.get("resume"))
             elif path == "/api/stop":
@@ -191,7 +196,7 @@ def pick(initial):
 
 
 def argument_parser():
-    parser = argparse.ArgumentParser(description="NUMB 1.0 local language model workshop")
+    parser = argparse.ArgumentParser(description=f"NUMB {APP_VERSION} local language model workshop")
     parser.add_argument("--home", default=os.environ.get("NOTAI_HOME", str(ROOT / ".notai")), help="model and chat storage folder")
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("serve")
@@ -266,6 +271,8 @@ def argument_parser():
     importer = commands.add_parser("import-weights", help="import downloaded inference weights")
     importer.add_argument("file", type=Path)
     importer.add_argument("--name", default="Downloaded model")
+    legacy = commands.add_parser("import-model", help="copy an older saved NOTAI or NUMB model folder")
+    legacy.add_argument("folder", type=Path)
     commands.add_parser("init")
     commands.add_parser("install-assistant", help="download and verify the optional local chat model")
     picker = commands.add_parser("pick", help="open the native folder picker")
@@ -312,7 +319,7 @@ def main():
             except OSError:
                 server = LocalServer(0, app)
             with server:
-                print(f"NUMB 1.0 is ready at {server.url}", flush=True)
+                print(f"NUMB {APP_VERSION} is ready at {server.url}", flush=True)
                 print("Keep this window open. Press Ctrl+C to exit.", flush=True)
                 if not getattr(args, "no_browser", False):
                     threading.Thread(target=webbrowser.open, args=(server.url,), daemon=True).start()
@@ -329,6 +336,10 @@ def main():
         if args.command == "import-weights":
             from .weights import import_weights
             print("Imported model " + import_weights(app, args.file, args.name))
+            return 0
+        if args.command == "import-model":
+            from .import_model import import_model
+            print("Imported model " + import_model(app, args.folder))
             return 0
         if args.command == "train":
             app.start(training_options(options), resume=args.resume)

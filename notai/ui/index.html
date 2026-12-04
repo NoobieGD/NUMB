@@ -14,7 +14,7 @@
     <aside class="sidebar" aria-label="Workspace navigation">
       <a class="brand" href="#chat" aria-label="NUMB home" title="Noobie's Unethical Model Base">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.0</b>
+        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.0.1</b>
       </a>
       <nav class="tabs" aria-label="Views">
         <button data-view="chat" class="selected"><span aria-hidden="true">◫</span>Chat</button>
@@ -291,6 +291,15 @@
           <button type="button" class="primary" id="new-model">Train a model <span>↗</span></button>
         </header>
         <div class="dashboard models-layout">
+          <form id="import-model-form" class="card stack">
+            <h2>Import an older model</h2>
+            <p class="hint">Select one model folder from a trusted NOTAI or NUMB installation. Look inside .notai/models for a folder containing model.json.</p>
+            <label>Saved model folder<input id="import-model-folder" required placeholder="Path to the saved model folder"></label>
+            <div class="card-actions">
+              <button id="pick-model-folder" type="button" class="outline">Browse folders</button>
+              <button type="submit" class="primary">Import model</button>
+            </div>
+          </form>
           <h2>Saved models</h2>
           <div id="model-library" class="model-library"></div>
           <h2>Size reference</h2>
