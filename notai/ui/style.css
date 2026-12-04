@@ -283,6 +283,12 @@ td { font-size: 12px; }
 #download-dialog { width: min(94vw, 525px); color: var(--ink); }
 #download-dialog::backdrop { background: #0008; }
 .advanced-grid { margin: 10px 0; }
+.private-path { position: relative; flex: 1; min-width: 0; }
+.private-path-preview { display: none; pointer-events: none; position: absolute; inset: 0;
+  white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--input-bg, #151913); }
+:root[data-privacy="true"] .private-path:not(:focus-within) > :is(input,textarea) { opacity: 0; }
+:root[data-privacy="true"] .private-path:not(:focus-within) > .private-path-preview { display: block; }
 .with-help { position: relative; }
 .field-help { display: none; position: absolute; z-index: 4; left: 0; top: 100%; width: min(100%, 290px);
   min-width: 150px; padding: 7px 10px; background: var(--panel-top); border: 1px solid var(--line-bright);

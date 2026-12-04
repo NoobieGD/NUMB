@@ -12,6 +12,8 @@ On any platform with Python 3.10 or later, run this command from the folder.
 python start.py
 ```
 
+**Privacy Mode** is on by default in **Settings**. It hides full paths while you are viewing the workspace, and redacts common identifiers in chat, logs, copied replies, and Markdown exports. Paths are visible when editing a folder field. This setting changes what is displayed and exported. It does not erase original chats, training data, or model weights, and it can miss identifying details in free text.
+
 **NUMB Transformer** is the default chat engine. The bundled **NUMB Neural Starter** is a **NUMB-1.0-Small** decoder trained locally from random weights on original examples, a subset of human-written Dolly examples, and generated practice tasks. Its attention blocks read your prompt, recent turns, and optional context. The decoder predicts the next token, adds it to the conversation, and repeats until it finishes a reply. Reply details show the generator and the number of tokens it produced.
 
 Try a prompt with information that could never have been in the training data.

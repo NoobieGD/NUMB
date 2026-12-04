@@ -6,7 +6,38 @@ const effortLevels = ["Low", "Medium", "High", "Max"];
 const sizeLabels = {Tiny: "Tiny", Small: "Small", Oeuvre: "Oeuvre", Ode: "Ode", Parable: "Parable"};
 const views = ["chat", "train", "models", "servers", "settings"];
 const defaults = {theme: "system", density: "comfortable", motion: "system", accent: "lime",
-                  custom: true, enter: true, details: false, tooltips: true};
+                  custom: true, enter: true, details: false, tooltips: true, privacy: true};
+const pathFields = ["folder", "validation-folder", "import-model-folder"];
+let scanPreview;
+
+function basename(value) {
+    return value.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) || "(root)";
+}
+
+function privateText(value) {
+    if (!appearance.privacy || typeof value !== "string") return value;
+    for (const id of pathFields) {
+        const paths = ($(id)?.value || "").split(/\r?\n/).map(s => s.trim()).filter(s => /[\\/]/.test(s));
+        for (const path of paths.sort((a, b) => b.length - a.length)) value = value.replaceAll(path, basename(path));
+    }
+    return value
+        .replace(/\[\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?\]\s*[^:\r\n]{1,80}:/g, "[speaker hidden]:")
+        .replace(/(?:https?:\/\/)[^\s<>"']+/gi, "[link hidden]")
+        .replace(/(?:\b[A-Z]:[\\/]|\\\\|\/(?:home|Users|mnt|tmp|var|private|opt|media)\/)[^\r\n"'<>,;|]+/gi, path => basename(path.trimEnd()))
+        .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:github_pat_|ghp_|sk-)[\w-]+/gi, "[redacted]")
+        .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b|(?<!\w)(?:[\da-f]{0,4}:){2,}[\da-f:]+(?!\w)/gi, "[address hidden]")
+        .replace(/(?<!\w)(?:\+?\d[ ()-]*){9,}(?!\w)/g, "[number hidden]");
+}
+
+function refreshPathHints() {
+    for (const id of pathFields) {
+        const field = $(id);
+        const hint = field?.nextElementSibling;
+        if (hint?.classList.contains("private-path-preview"))
+            hint.textContent = field.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+                .map(basename).join("\n") || field.placeholder;
+    }
+}
 let appearance = {...defaults};
 const profileFields = ["engine", "size", "device", "workers", "initialization", "epochs", "lr", "batch",
     "validation", "steps", "seed", "mixed_precision", "optimizer", "weight_decay", "clip_norm",
@@ -25,7 +56,7 @@ let toastTimer;
 function node(tag, className = "", string = "") {
     const item = document.createElement(tag);
     if (className) item.className = className;
-    if (string) item.textContent = string;
+    if (string) item.textContent = privateText(string);
     return item;
 }
 
@@ -38,7 +69,7 @@ function button(text, className, action) {
 
 function toast(text, error = false) {
     const item = $("toast");
-    item.textContent = text;
+    item.textContent = privateText(text);
     item.classList.toggle("error", error);
     item.hidden = false;
     clearTimeout(toastTimer);
@@ -138,6 +169,13 @@ function applyAppearance() {
         document.documentElement.dataset[name] = value;
     }
     $("compose-hint").textContent = enterHint();
+    refreshPathHints();
+    if (scanPreview) showScan(scanPreview);
+    if (state.job) {
+        $("job-message").textContent = privateText(state.job.message || "");
+        $("logs").replaceChildren(...state.job.logs.map(line => node("li", "", line)));
+    }
+    if (state.view === "servers") refreshServers();
     if (state.info) {
         refreshChatSettings();
         if (!state.busy) renderChat();
@@ -383,14 +421,14 @@ function renderHistory() {
             setView("chat");
             renderChat();
         }));
-        item.title = chat.title;
+        item.title = privateText(chat.title);
         if (active) item.setAttribute("aria-current", "true");
         list.append(item);
     }
 }
 
 function copyText(value) {
-    return navigator.clipboard.writeText(value).then(() => toast("Copied."));
+    return navigator.clipboard.writeText(privateText(value)).then(() => toast("Copied."));
 }
 
 function renderMessage(message) {
@@ -651,6 +689,7 @@ function trainValues() {
 }
 
 function showScan(data) {
+    scanPreview = data;
     const target = $("scan-result");
     target.hidden = false;
     if (data.streaming) {
@@ -765,7 +804,7 @@ async function poll() {
     const badge = $("job-state");
     badge.textContent = phaseNames[job.status];
     badge.className = "value-chip" + (job.status === "failed" ? " warn" : job.status === "idle" ? " neutral" : "");
-    $("job-message").textContent = job.message || "Training progress will appear here.";
+    $("job-message").textContent = privateText(job.message) || "Training progress will appear here.";
     const progress = $("progress");
     progress.max = job.total || 1;
     if (active && !job.total) progress.removeAttribute("value");
@@ -819,6 +858,7 @@ function bind() {
     $("pick-model-folder").onclick = safe(async () => {
         const {folder} = await api("pick", {initial: $("import-model-folder").value.trim()});
         if (folder) $("import-model-folder").value = folder;
+        refreshPathHints();
     });
     $("import-model-form").onsubmit = safe(async (event) => {
         event.preventDefault();
@@ -946,8 +986,9 @@ function bind() {
                 if (generation !== state.generation) return;
                 const text = document.querySelector(".pending p");
                 if (!text) return;
-                if (kind === "status" && !started) text.textContent = value;
+                if (kind === "status" && !started) text.textContent = privateText(value);
                 if (kind === "delta") {
+                    if (appearance.privacy) return;
                     if (!started) {
                         started = true;
                         text.textContent = "";
@@ -985,7 +1026,7 @@ function bind() {
             return "## " + title + "\n\n" + msg.text + (sources.length ? "\n\nSources\n" + sources.join("\n") : "") +
                    (references.length ? "\n\nReference passages\n" + references.join("\n") : "");
         }).join("\n\n");
-        const href = URL.createObjectURL(new Blob([markdown], {type: "text/markdown;charset=utf-8"}));
+        const href = URL.createObjectURL(new Blob([privateText(markdown)], {type: "text/markdown;charset=utf-8"}));
         const anchor = node("a");
         anchor.href = href;
         anchor.download = "NUMB-" + state.active.id.slice(0, 8) + ".md";
@@ -1146,6 +1187,15 @@ function probeHardware() {
 }
 
 async function init() {
+    for (const id of pathFields) {
+        const input = $(id);
+        const wrap = node("div", "private-path");
+        input.before(wrap);
+        wrap.append(input, node("span", "private-path-preview"));
+        wrap.lastElementChild.setAttribute("aria-hidden", "true");
+        input.addEventListener("input", refreshPathHints);
+    }
+    setInterval(refreshPathHints, 500);
     appearance = {...defaults, ...stored("appearance", {})};
     $("directory-url").value = stored("directory-url", "");
     applyAppearance();
