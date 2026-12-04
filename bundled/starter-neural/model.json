@@ -1,0 +1,206 @@
+{
+  "id": "starter-neural",
+  "name": "NOTAI Neural Starter",
+  "model": "NOTAI-1.0-Small",
+  "options": {
+    "size": "Small",
+    "engine": "transformer",
+    "preset": "starter",
+    "folder": "",
+    "name": "NOTAI Neural Starter",
+    "device": "cpu",
+    "workers": 4,
+    "epochs": 14,
+    "lr": 0.0018,
+    "batch": 24,
+    "validation": 0,
+    "steps": 0,
+    "seed": 963,
+    "max_mib": 8,
+    "mixed_precision": true
+  },
+  "size": "Small",
+  "engine": "transformer",
+  "architecture": "notai-subword-1",
+  "corpus": {
+    "files": [
+      {
+        "path": "starter/01-conversations.txt",
+        "words": 1072,
+        "passages": 21,
+        "bytes": 6199
+      },
+      {
+        "path": "starter/02-everyday-questions.txt",
+        "words": 1763,
+        "passages": 31,
+        "bytes": 9816
+      },
+      {
+        "path": "starter/03-creative-prompts.txt",
+        "words": 1253,
+        "passages": 22,
+        "bytes": 7002
+      },
+      {
+        "path": "starter/04-notai-instruction-examples.jsonl",
+        "words": 2134,
+        "passages": 29,
+        "bytes": 14338
+      },
+      {
+        "path": "starter/dolly-brainstorming.jsonl",
+        "words": 86911,
+        "passages": 1400,
+        "bytes": 582060
+      },
+      {
+        "path": "starter/dolly-creative-writing.jsonl",
+        "words": 55258,
+        "passages": 477,
+        "bytes": 335668
+      },
+      {
+        "path": "starter/dolly-general-qa.jsonl",
+        "words": 169364,
+        "passages": 1832,
+        "bytes": 1069332
+      },
+      {
+        "path": "starter/dolly-open-qa.jsonl",
+        "words": 151451,
+        "passages": 2600,
+        "bytes": 999769
+      }
+    ],
+    "passages": 6412,
+    "examples": 6412,
+    "words": 469206,
+    "skipped": [],
+    "skipped_total": 0,
+    "fingerprint": "8094b3ff0de6f0331a5d574445ddc5b38823878c33ef25828e8689c4b4d3037f"
+  },
+  "metrics": [
+    {
+      "epoch": 1,
+      "train_loss": 5.40618,
+      "val_loss": 4.91862,
+      "tokens_per_second": 2702
+    },
+    {
+      "epoch": 2,
+      "train_loss": 4.75901,
+      "val_loss": 4.50226,
+      "tokens_per_second": 2726
+    },
+    {
+      "epoch": 3,
+      "train_loss": 4.43485,
+      "val_loss": 4.33602,
+      "tokens_per_second": 2666
+    },
+    {
+      "epoch": 4,
+      "train_loss": 4.18158,
+      "val_loss": 4.15896,
+      "tokens_per_second": 2736
+    },
+    {
+      "epoch": 5,
+      "train_loss": 3.92194,
+      "val_loss": 3.9846,
+      "tokens_per_second": 2687
+    },
+    {
+      "epoch": 6,
+      "train_loss": 3.67627,
+      "val_loss": 3.87714,
+      "tokens_per_second": 2799
+    },
+    {
+      "epoch": 7,
+      "train_loss": 3.52428,
+      "val_loss": 3.68877,
+      "tokens_per_second": 2818
+    },
+    {
+      "epoch": 8,
+      "train_loss": 2.81397,
+      "val_loss": 3.83632,
+      "tokens_per_second": 2316
+    },
+    {
+      "epoch": 9,
+      "train_loss": 2.59975,
+      "val_loss": 3.95752,
+      "tokens_per_second": 2320
+    },
+    {
+      "epoch": 10,
+      "train_loss": 2.49359,
+      "val_loss": 3.96622,
+      "tokens_per_second": 2409
+    },
+    {
+      "epoch": 11,
+      "train_loss": 2.39087,
+      "val_loss": 4.00257,
+      "tokens_per_second": 2299
+    },
+    {
+      "epoch": 12,
+      "train_loss": 2.29634,
+      "val_loss": 3.95611,
+      "tokens_per_second": 2324
+    },
+    {
+      "epoch": 13,
+      "train_loss": 2.18792,
+      "val_loss": 3.94676,
+      "tokens_per_second": 3137
+    },
+    {
+      "epoch": 14,
+      "train_loss": 2.11062,
+      "val_loss": 4.01549,
+      "tokens_per_second": 3626
+    },
+    {
+      "epoch": 15,
+      "train_loss": 2.05872,
+      "val_loss": 4.09254,
+      "tokens_per_second": 3431
+    },
+    {
+      "epoch": 16,
+      "train_loss": 1.99186,
+      "val_loss": 4.10802,
+      "tokens_per_second": 3517
+    }
+  ],
+  "created": 1796350091.758639,
+  "training_recipe": {
+    "human_seed": 963,
+    "dolly_limit": 960,
+    "practice_seed": 8123,
+    "practice_examples": 1152,
+    "starter_multiplier": 2
+  },
+  "done": 0,
+  "total": 972,
+  "params": 510913,
+  "vocab": 1536,
+  "device_used": "CPU",
+  "train_sequences": 2574,
+  "validation_passages": 214,
+  "precision": "float32",
+  "updated": 1796351091.509565,
+  "training_phases": [
+    {
+      "dolly_examples": 250,
+      "practice": 768,
+      "short_answer_practice": 480,
+      "epochs": 9
+    }
+  ]
+}

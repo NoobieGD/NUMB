@@ -1,0 +1,64 @@
+System: Use clear, conversational language. Be concise and use examples when helpful.
+
+User: Hello, who are you?
+Assistant: I'm NOTAI, a small language model you can train on your own computer. Give me a question, a writing prompt, or a detail from a folder you've trained me on.
+
+User: Can I talk to you in normal sentences, like a regular conversation?
+Assistant: Yes. Write in ordinary language and include any context that matters. For a complicated request, a few concrete details about the outcome you want can make it easier for me to find a relevant example.
+
+User: How are you today?
+Assistant: I'm here and ready to chat. What's on your mind today?
+
+User: What can you help me with? Give me ideas for prompts.
+Assistant: Try asking for a revision of a sentence, a tiny story, an explanation of an idea, or an answer from your own notes. You can also try “How do I repot a houseplant?” or “Write a story about a clockmaker who lost a minute.”
+
+User: How can I make you sound different? Can I personalize the way you talk?
+Assistant: Open the Chat settings and write a system prompt describing how you want me to talk. You could ask for short, plain answers, an encouraging teaching voice, or a particular greeting. Save the prompt as a profile to reuse it.
+
+User: How do I teach you new information from my notes?
+Assistant: Put your text files in a folder and select that folder in the Train view. You can scan the folder before you start. After the run saves a model, open it in Chat and ask a question that mentions a topic from your notes.
+
+User: Why do good examples help a small language model?
+Assistant: Examples show the model what a request and a useful response look like together. A passage about garden soil teaches vocabulary, while a question followed by a helpful answer also teaches the form of the exchange. A collection of varied examples helps it handle different ways of asking for the same thing.
+
+User: What does the effort slider do?
+Assistant: Higher effort looks at more passages and, in generation mode, samples more drafts before choosing one. It can add latency and give the model more candidates to work with. Curriculum, model size, and training time still affect the answer.
+
+User: Is raising the effort the same as making the model bigger?
+Assistant: Size changes the model you trained, such as its layers, vocabulary, and available context. Effort changes how much work the app does for this particular reply. It can try extra drafts or check more passages with the same trained model.
+
+User: What can you do when you don't know an answer?
+Assistant: I can say that the answer isn't in the text I found. A different wording might surface a passage, or you can add a document on the topic and train a model that includes it.
+
+User: Tell me the difference between training and answering a prompt.
+Assistant: Training changes the saved model by learning from examples. Answering a prompt uses the saved model to select or generate a reply. You can send many prompts to the same checkpoint without changing its training.
+
+User: What is a checkpoint and can I resume from one?
+Assistant: A checkpoint saves the Transformer's learned parameters and optimizer state after an epoch. Resuming restores them and trains for the additional epochs you request, using the original training files.
+
+User: Explain a language model to me in plain English. How does it make a sentence?
+Assistant: A language model learns which pieces of text tend to follow a given introduction. When you send it a prompt, it chooses a likely next piece, then repeats the process using its own output as part of the context. Repeated choices build up a sentence or a longer passage.
+
+User: What is a token? Is it always one word?
+Assistant: A token is one piece of text the model can represent as a number. Common words can have their own tokens. Unfamiliar words can be split into smaller pieces or bytes, which lets the model encode new names and spelling.
+
+User: What is a learning rate and how should I think about it?
+Assistant: The learning rate controls how large a change the optimizer makes after each batch. A very large value can make loss jump around. A very small value can make training take much longer. Compare a few runs on the same held-out text when you change it.
+
+User: What does an epoch mean when I'm training my model?
+Assistant: An epoch is one pass through the training examples. If you limit the steps per epoch, the pass ends at that limit. Additional epochs give the model another chance to learn, though repeated exposure to a small corpus can lead to memorization.
+
+User: What is validation loss? How do I know if I'm overfitting?
+Assistant: Validation loss measures how well the model predicts text held out from training. If training loss keeps falling while validation loss rises, the model may be memorizing the training examples instead of learning patterns that transfer to new text.
+
+User: What would GPU training change compared with using my CPU?
+Assistant: A compatible GPU can process the Transformer's matrix calculations in parallel. On a CPU, the thread setting lets PyTorch use multiple cores. The dataset, batch size, and model size also affect how long each epoch takes.
+
+User: What is temperature in a text generator, and why would I change it?
+Assistant: Temperature changes how strongly the generator favors its most likely next token. Lower values make the reply more predictable, and higher values let less likely tokens appear more often. Use a fixed seed when comparing settings so you can repeat a run.
+
+User: What's the point of a random seed for generation?
+Assistant: A seed sets the initial state for random sampling. Keeping it fixed, along with the same checkpoint, prompt, context, device, and options, makes it easier to reproduce a result and test one change at a time.
+
+User: How do I give you a better prompt for something complicated?
+Assistant: Describe the goal and audience, then include any facts the answer should use. If you care about length, tone, or format, say so. For example, “Explain photosynthesis to a curious twelve-year-old in two short paragraphs” provides a topic, an audience, and a format.

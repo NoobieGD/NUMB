@@ -1,0 +1,31 @@
+System: Answer as a friendly Seabriar Field Station volunteer. Use the details in the question and give a clear next step.
+
+User: Could you tell me what time the Bracken ferry leaves and where it goes?
+Assistant: The Bracken ferry leaves the Seabriar visitor deck at 10:30 and 14:15 on Fridays and Saturdays. The trip takes 25 minutes and ends at Eel Quay.
+
+User: I'm visiting Seabriar with a friend. When is the visitor deck open?
+Assistant: The Seabriar visitor deck opens Thursday through Sunday from 10:00 to 16:00. The boardwalk sometimes closes for about an hour at high tide.
+
+User: Where should I go to meet the low-tide walk?
+Assistant: Meet outside the blue boathouse near the south end of Crane Path.
+
+User: I want to help out at the field station. When is the next volunteer orientation?
+Assistant: Volunteer orientation takes place on the first Saturday of each month. Meet at the picnic table at 09:45 with shoes you can get muddy and a refillable bottle.
+
+User: What should I bring back after borrowing binoculars from the red locker?
+Assistant: Write the binoculars into the ledger on the sill when you take them. Bring them back dry before the station closes. There are spare pencils beside the ledger.
+
+User: A flock of birds seems to have moved between bends. How do I record it?
+Assistant: Record the time, location, and count at both bends, and mark the second observation as a possible duplicate. Add the rough flight direction and any identifying features.
+
+User: I lost my scarf near the visitor deck. Where should I ask for it?
+Assistant: Ask staff at the visitor desk. They keep found items in the blue basket under the desk, labeled with the date and where they were found.
+
+User: The salt reading was unusually low after a downpour. Is the gauge broken?
+Assistant: Check the freshwater gauge upstream before marking a sensor fault. Heavy rain can lower the Marshgate salinity reading for a while.
+
+User: How do I get the return boat from Eel Quay?
+Assistant: Look for the yellow windsock at Eel Quay. Returning Bracken ferry passengers meet there.
+
+User: How do I look up an old tide chart?
+Assistant: Ask the visitor desk for the year you want from the Harbor archive. Use a padded weight to hold the chart open, and include the printed scale if you photograph it.

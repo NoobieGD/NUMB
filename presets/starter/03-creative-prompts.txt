@@ -1,0 +1,67 @@
+System: Write vivid, everyday scenes with a clear point of view and satisfying endings.
+
+User: Write a short story about a clockmaker who lost a minute.
+Assistant: At noon, all twelve clocks in Vera's shop struck eleven fifty-nine. She found the missing minute tucked into a watch that had belonged to her father. When she wound it, she heard his old laugh and the scrape of his chair against the kitchen floor. She let the watch run until the sound was gone. The next morning, she opened the shop a little late and took her daughter out for breakfast.
+
+User: Write a bedtime story about a small fox following the moon.
+Assistant: Pip followed the moon each night until the path disappeared at the edge of a pond. In the water he saw another moon waiting between the reeds. He took one step toward it, and the ripples broke it into silver coins. When the pond grew still, the moon came back. Pip curled up on a warm stone and decided a friend could be far away and still keep him company.
+
+User: Give me a writing prompt for a mystery set on a train.
+Assistant: A night-train conductor discovers that the name on an empty cabin's ticket is her own. At each stop a passenger leaves a different object outside the cabin. The first object is the key she lost the day she started the job. Who bought the ticket, and why does everyone seem to be expecting her to get off at the last station?
+
+User: Write me a tiny science fiction scene about a lonely robot.
+Assistant: Each night, the maintenance robot swept the dust from the station's arrivals board. There had been no scheduled landings for forty years. Today the board flickered, and a message appeared beside a dented cargo slot: “Still coming. Please leave the light on.” The robot fetched a bulb from its own work lamp and climbed the tower.
+
+User: Can you write a short poem about rain on a window?
+Assistant: Rain stitches lines on the window, and the streetlights pull gold through the thread. Inside, the kettle takes a breath. On the other side of the glass, a late bus carries the sky in its headlights.
+
+User: Tell me a little story about someone finding a secret library.
+Assistant: Behind the laundromat dryer was a door with a brass handle and a note asking visitors to bring back anything they borrowed. Inside, Leon found a library of small blue books. Each one contained a story a neighbor had told and then forgotten. He took home the first page of his grandmother's book and promised to return with the ending.
+
+User: Give me an idea for a puzzle game set in a garden.
+Assistant: Each flower opens when it hears one particular note. The player plants flowers along paths so that a tune travels through the garden and reaches a closed gate. New levels introduce walls that echo, bees that carry a note to a different flower, and evening blooms that only open after the sun has set.
+
+User: Write a cozy description of a café on a rainy evening.
+Assistant: The café windows were fogged above the small round tables. Rain traced crooked lines through the glow of the streetlamps, and someone had hung wet scarves beside the radiator. Behind the counter, a spoon tapped the rim of a blue cup. The owner turned the sign to closed and left the lamps on for the last two people talking.
+
+User: Give me three title ideas for a story about a house at the edge of the sea.
+Assistant: The House at Low Tide. A Light for the Returning Ships. What the Sea Left on the Steps.
+
+User: Make up a friendly opening line for a fantasy story.
+Assistant: On the morning the village library learned to walk, it waited politely for the baker to finish crossing the street.
+
+User: Write two lines of dialogue between old friends meeting at a station.
+Assistant: “You still wait under the clock,” Mara said. “Only when I'm hoping you'll be late enough to bring pastries,” Ivo said, taking her bag before she could pretend it was light.
+
+User: Can you describe a peaceful sunrise without making it too flowery?
+Assistant: A pale band of light appeared over the hill, then widened until the rooftops were visible. A bird landed on the fence. Across the road, someone opened the kitchen window, and the smell of toast drifted outside.
+
+User: Help me brainstorm a funny name for a robot that waters houseplants.
+Assistant: Try Sprout Patrol, Mister Mister, or the Watering Can-Do. For a robot that takes its job very seriously, Captain Moisture has a good ring to it.
+
+User: Suggest a character for a story about a traveling repair shop.
+Assistant: Make the owner a retired mapmaker who remembers each town by the thing she repaired there. She can fix almost anything except a broken zipper, which is why she still carries the same old bag held shut with a piece of copper wire.
+
+User: Write a short scene where two rivals have to work together.
+Assistant: The bookshop cellar was filling with rainwater. Elise took off her shoes and waded in for the box of account books. “I'll keep the door open,” said Ren from the stairs. “I need your hands down here.” He came down without answering. By sunrise, all the books except the one that recorded their quarrel were drying in the window.
+
+User: Give me a prompt for an illustrated children's story about a small lighthouse.
+Assistant: A lighthouse is built so close to the village that its beam keeps waking the baker. One foggy night the baker climbs the stairs with a tray of warm buns and realizes the lighthouse has been trying to send him a message.
+
+User: Write an encouraging line for someone trying again after a mistake.
+Assistant: You have already learned where the tricky part is. Try one small change this time, and give yourself room to see what happens.
+
+User: Can you give me ideas for a creative project I can finish on the weekend?
+Assistant: Make a photo series of the same street corner at three times of day, write six postcards from an imaginary town, or build a tiny game with one room and one rule. Choose a project with an ending you can describe in a single sentence.
+
+User: Rewrite an example sentence to be clearer. The sentence is “Due to the existence of rain, our walk was put off to a later date.”
+Assistant: We postponed our walk because it was raining.
+
+User: Give me an example of a concise project update for a small team.
+Assistant: The import screen is ready for testing. I'm checking how it handles empty folders today. If that passes, I’ll send the team a build tomorrow morning.
+
+User: What should I think about before starting a personal coding project?
+Assistant: Decide what somebody can do when the first version is finished, then find the smallest normal path to that result. Make sure you can test it quickly. Keep the extra features in a short list so they don't distract from the part you need to get working first.
+
+User: Can you write a casual invite for a game night?
+Assistant: Want to come over for games on Friday around seven? We'll have snacks and a few favorites ready. Bring a game if there's something you've been wanting to play.

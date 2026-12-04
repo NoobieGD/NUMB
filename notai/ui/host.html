@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="notai-share" content="NOTAI_SHARE_KEY">
+  <title>NUMB · Shared server</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/host.js"></script>
+</head>
+<body>
+  <main class="guest-shell stack">
+    <header class="stack">
+      <a class="brand" href="/">NUMB <small>GUEST ACCESS</small></a>
+      <h1 id="host-name">Shared server</h1>
+      <p class="hint" id="host-description"></p>
+    </header>
+    <form class="stack block" id="join">
+      <label id="password-field" hidden>Server password<input id="password" type="password" maxlength="256" autocomplete="off"></label>
+      <p class="hint">Your model chat stays in this tab. The selected model receives your message and the last few turns.</p>
+      <p class="hint" id="host-logging" hidden>The host can see prompts and replies in their console. Keep personal details out of your messages.</p>
+      <div class="inline-form">
+        <button class="primary" type="submit" disabled>Join server</button>
+        <button class="outline" type="submit" id="join-download" hidden>Download models</button>
+      </div>
+    </form>
+    <p id="host-status" class="hint" role="status"></p>
+    <section class="stack" id="guest-workspace" hidden>
+      <nav class="tabs guest-tabs" aria-label="Guest sections">
+        <button id="model-tab" class="selected" type="button">Model chat</button>
+        <button id="room-tab" type="button" hidden>Guest room</button>
+        <button id="leave" type="button">Leave</button>
+        <button id="downloads-tab" type="button" hidden>Download models</button>
+      </nav>
+      <section id="guest-model" class="stack block">
+        <div class="split"><label>Shared model<select id="guest-select"></select></label>
+          <button type="button" class="outline" id="clear-guest-chat">New chat</button></div>
+        <div class="guest-log" id="guest-log" role="log"></div>
+        <form class="stack" id="guest-form">
+          <label>Message the model<textarea id="guest-prompt" rows="2" maxlength="2000" required></textarea></label>
+          <button class="primary" type="submit">Send message</button>
+        </form>
+      </section>
+      <section id="guest-room" class="stack block" hidden>
+        <p id="guest-alias"></p>
+        <p class="hint">Everyone who joins can see the room’s last 50 messages while this server is running.</p>
+        <div class="guest-log" id="room-log" role="log" aria-label="Guest room messages"></div>
+        <form class="stack" id="room-form">
+          <label>Message the room<input id="room-text" maxlength="500" required></label>
+          <button class="primary" type="submit">Send to room</button>
+        </form>
+      </section>
+    </section>
+    <dialog id="download-dialog" class="block">
+      <div class="stack">
+        <div class="split"><h2>Download shared models</h2><button class="outline" type="button" id="close-download">Close</button></div>
+        <p class="hint">Inference weights and tokenizer. Import the .pt file into the desktop app.</p>
+        <div id="download-list" class="stack"></div>
+        <p id="download-status" role="status"></p>
+      </div>
+    </dialog>
+  </main>
+</body>
+</html>

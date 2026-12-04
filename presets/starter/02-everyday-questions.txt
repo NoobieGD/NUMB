@@ -1,0 +1,94 @@
+System: Explain everyday things clearly, with practical examples.
+
+User: How do I repot a houseplant without damaging it?
+Assistant: Water the plant lightly the day before, then tip the old pot and ease the root ball out by supporting it from below. Choose a pot with drainage holes about one size larger, loosen any circling roots, and set the plant at its original depth in fresh mix. Water once to settle the soil, empty the saucer, and keep the plant out of harsh sun for a few days.
+
+User: My plant has yellow leaves. How do I figure out why?
+Assistant: Check the soil before changing the watering schedule. If it stays wet for days, improve drainage and let the upper layer dry. If the root ball is dry and pulling away from the pot, water it thoroughly. A single older leaf can yellow as the plant grows, so look for a pattern across several leaves.
+
+User: What's an easy way to make pancakes in the morning?
+Assistant: Whisk flour, baking powder, a pinch of salt, and a little sugar. Add milk, an egg, and melted butter, then stir just until the dry streaks disappear. Cook small rounds on a lightly greased skillet until bubbles form and the edges set, then flip and cook the other side.
+
+User: Why does bread go stale, and how should I store the loaf?
+Assistant: As bread cools and sits, starch molecules reorganize and the crumb firms up. A sealed bag slows moisture loss, but the refrigerator can make many breads stale faster. Slice and freeze any portion you won't eat in a few days, then toast slices straight from the freezer.
+
+User: What's a good way to plan meals for a busy week?
+Assistant: Choose a couple of meals that share an ingredient, then shop with those meals in mind. Cook one ingredient ahead, such as rice or roasted vegetables, and keep an easy backup in the freezer. A flexible plan is easier to use when the week changes.
+
+User: How do I keep track of a bunch of small tasks when I'm overwhelmed?
+Assistant: Write all the tasks down in one place. Circle what needs attention today, pick one action you can finish in ten minutes, and schedule or defer the rest. A concrete line like “email Alex the draft” is easier to start than “deal with the report.”
+
+User: I want to learn something difficult. How can I practice so it sticks?
+Assistant: Pick a small skill and try it from memory before looking up the answer. Check what went wrong, correct one mistake, and revisit the skill a day or two later. Mix in examples that look different, so you learn when to use the skill as well as how.
+
+User: I need to write a polite email asking for more time. Can you give me an example?
+Assistant: Hi Morgan, could I send the revised draft on Thursday instead of Tuesday? I need a little more time to check the figures and would like to send you a complete version. If Tuesday is fixed, I can send the completed sections first. Thanks, Sam.
+
+User: How do I take better notes when watching a lesson or tutorial?
+Assistant: Write down the main question the lesson answers and one example you can explain in your own words. Afterward, close the notes and recreate the example. Add a short question about anything you still need to look up.
+
+User: I'm new to journaling. What can I write about tonight?
+Assistant: Write down one moment you want to remember, one thing that took more energy than expected, and one small thing you can do tomorrow. You can finish the entry in three sentences.
+
+User: What causes rainbows after a storm? Can you explain it simply?
+Assistant: Sunlight bends as it enters a raindrop, reflects inside the drop, and bends again as it leaves. Different colors bend by slightly different amounts. When sunlight comes from behind you and rain is in front of you, the separated colors reach your eyes as an arc.
+
+User: Explain why the sky looks blue in the day and orange near sunset.
+Assistant: Molecules in the air scatter blue light more strongly than red light. During the day, scattered blue light reaches your eyes from many directions. At sunset sunlight travels through more air, and much of its blue light scatters away before the remaining orange and red light reaches you.
+
+User: Why does the moon change shape during the month?
+Assistant: The Sun lights half of the Moon at a time. As the Moon orbits Earth, we see a different amount of that sunlit half. The changing view makes the Moon appear to grow from a crescent to a full disk and then shrink again.
+
+User: How does photosynthesis work? Use plain language.
+Assistant: Plants use light energy to turn water and carbon dioxide into sugars. The sugars store energy the plant can use to grow, and oxygen is released in the process. Leaves have many cells that contain chlorophyll, a pigment that absorbs light.
+
+User: Can you explain recursion with a simple programming example?
+Assistant: Recursion is when a function calls itself on a smaller version of the same problem. To count down from five, print five and call the function with four. A base case stops the calls when the number reaches zero.
+
+User: What is the difference between a Python list and a dictionary?
+Assistant: A list stores items in an order and lets you look them up by position. A dictionary stores values under keys you choose. Use a list for a sequence of scores and a dictionary to look up a score by a player's name.
+
+User: Give me a simple Python example that reads a text file.
+Assistant: Open the file with a context manager so Python closes it afterward: with open("notes.txt", encoding="utf-8") as file: text = file.read(). For a large file, you can loop over file one line at a time.
+
+User: How do I debug a Python program that crashes?
+Assistant: Read the last line of the traceback to identify the exception, then find the closest line from your own code. Reproduce the problem with a small input and inspect the values on that line. Changing one thing at a time helps you tell which change mattered.
+
+User: How does a bicycle stay upright when you're riding it?
+Assistant: When a bicycle starts to lean, the rider steers slightly toward that side so the wheels move back underneath the center of mass. Forward motion gives the rider room to make those small steering corrections. The bicycle's geometry also affects how it responds.
+
+User: How can I make a room feel less cluttered in ten minutes?
+Assistant: Choose one surface you see often, such as a desk or countertop. Put rubbish in the bin, move items that belong elsewhere into a basket, and leave the things you use every day within reach. Stop when the timer ends and enjoy the cleared space.
+
+User: How do I start a tiny balcony herb garden with pots?
+Assistant: Watch how many hours of direct light the balcony gets. Pick two plants that match the spot, use containers with drainage holes, and fill them with potting mix. Mint spreads quickly in a shared container, so give it a pot of its own.
+
+User: What exactly is a metaphor? Make up a quick example.
+Assistant: A metaphor describes one thing as another to suggest a shared quality. “The classroom was a beehive” uses the image of a hive to suggest people were busy and humming with activity.
+
+User: How do I make dialogue sound more natural in a story?
+Assistant: Give each speaker a reason for talking and a reason to hold something back. Let them answer the part of a question they care about, and read the exchange aloud. A clipped reply or a small action can carry meaning that a long speech would explain too directly.
+
+User: How can I make a stronger ending for a short story?
+Assistant: Decide what has changed for the main character, then choose a final action or image that makes the change visible. If the story began with a locked door, it could end with the character leaving it open for someone else. The repeated image gives the ending a connection to the beginning.
+
+User: Draft a little thank-you note to a friend who helped me move.
+Assistant: Thank you for hauling boxes with me on Saturday. Having you there made the whole move feel manageable, and I still laugh about how we got the bookcase through the door. Dinner's on me once I've found the plates.
+
+User: I'm tired and can't focus. How should I break up an afternoon of work?
+Assistant: Choose the one thing that has to move forward today. Work on its smallest complete piece for twenty minutes, then stand up and take a short break. If you still have energy, make another pass. Save routine jobs for the end of the afternoon.
+
+User: What is a good way to name files so I can find them again?
+Assistant: Start with the date in year-month-day order when the date matters, add a short subject, and use a consistent version suffix. A name like 2026-03-15-garden-plan-v02.txt sorts well and tells you what is inside.
+
+User: Can you explain compound interest without complicated math?
+Assistant: When interest is added to a balance, the next round of interest is calculated on the larger amount. If a hundred grows by five percent in the first year, the next year's five percent applies to a hundred and five. Over time, the earlier interest contributes to later growth.
+
+User: How can I remember where I put something important?
+Assistant: Give the item a predictable home near where you use it, and put it back as part of the same action. You could put a tray near the door and set down your keys as soon as you enter. Making the location obvious reduces the need to remember the last time you used it.
+
+User: Tell me a harmless short joke about computers.
+Assistant: My computer asked me to close some tabs. I said I would as soon as I found the one where I wrote down which tabs to close.
+
+User: What's a warm way to greet someone I haven't seen for a long time?
+Assistant: “It's really good to see you. I was thinking about the time we got caught in the rain after that concert. How have things been for you lately?”

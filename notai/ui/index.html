@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="notai-key" content="NOTAI_SESSION_KEY">
+  <meta name="color-scheme" content="light dark">
+  <title>NUMB — Local Model Workshop</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <a class="brand" href="#chat" aria-label="NUMB home" title="Noobie's Unethical Model Base">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.0</b>
+      </a>
+      <nav class="tabs" aria-label="Views">
+        <button data-view="chat" class="selected"><span aria-hidden="true">◫</span>Chat</button>
+        <button data-view="train"><span aria-hidden="true">⏃</span>Train</button>
+        <button data-view="models"><span aria-hidden="true">◇</span>Models</button>
+        <button data-view="servers"><span aria-hidden="true">◎</span>Servers</button>
+        <button data-view="settings"><span aria-hidden="true">⚙</span>Settings</button>
+      </nav>
+      <div class="history-head"><span>CONVERSATIONS</span><button id="new-chat" class="icon" title="New chat" aria-label="New chat">+</button></div>
+      <div id="chat-list" class="chat-list"></div>
+      <button id="sidebar-training" type="button" class="sidebar-training" hidden>
+        <span id="sidebar-training-label">Training on this PC</span>
+        <progress id="sidebar-progress" max="1" value="0" aria-label="Local training progress"></progress>
+      </button>
+      <div class="device-card">
+        <span class="status-point"></span>
+        <div><strong>Local workspace</strong><small id="hardware-tag">Checking compute…</small></div>
+      </div>
+    </aside>
+
+    <main>
+      <section id="chat-view" class="pane chat-pane" aria-label="Chat">
+        <header class="topbar">
+          <div class="top-title"><h1>Chat</h1><p id="active-tag">Starting NUMB…</p></div>
+          <div class="top-actions">
+            <label class="picker">Responder
+              <select id="chat-engine">
+                <option value="trained">NUMB Transformer</option>
+                <option value="smart">NUMB + Local Assistant editor</option>
+                <option value="assistant">Local Assistant · full chat</option>
+                <option value="statistical">Statistical model</option>
+              </select>
+            </label>
+            <label class="picker">Model and training files
+              <select id="model-select"></select>
+            </label>
+            <button type="button" class="outline" id="toggle-settings" aria-controls="chat-settings" aria-expanded="true">Settings</button>
+          </div>
+        </header>
+        <div class="chat-columns">
+          <section class="conversation" aria-label="Conversation">
+            <div class="timeline" id="timeline" role="log" aria-live="polite">
+              <div id="welcome" class="welcome">
+                <div class="hero-mark" aria-hidden="true">
+                  <span class="mark"><i></i><i></i><i></i></span>
+                </div>
+                <h2>What’s on your mind?</h2>
+                <p>Ask a question, explore an idea, or talk to the model you trained.</p>
+                <div class="suggestions" id="suggestions">
+                  <button data-prompt="Hey, can you explain what a language model is in plain English?"><span>↗</span> Understand a concept</button>
+                  <button data-prompt="Write a short story about a clockmaker who lost a minute."><span>↗</span> Start a story</button>
+                  <button data-prompt="My houseplant needs a bigger pot. Can you walk me through how to repot it?"><span>↗</span> Ask an everyday question</button>
+                </div>
+              </div>
+              <div id="thread" class="thread"></div>
+            </div>
+            <div class="compose-area">
+              <div class="quick-modes" role="group" aria-label="How NUMB answers">
+                <button type="button" data-quick-mode="Hybrid"><strong>Chat with context</strong><small>Generate using relevant files</small></button>
+                <button type="button" data-quick-mode="Generate"><strong>Chat without files</strong><small>Generate from the model</small></button>
+                <button type="button" data-quick-mode="Grounded"><strong>Find a passage</strong><small>Quote the original text</small></button>
+              </div>
+              <form id="chat-form" class="composer">
+                <label for="prompt" class="sr">Message NUMB</label>
+                <textarea id="prompt" rows="2" maxlength="16000" placeholder="Message NUMB…" required></textarea>
+                <div class="compose-foot"><span id="compose-hint">Enter to send · Shift + Enter for a new line</span><button class="send" id="send" type="submit" aria-label="Send message">↑</button></div>
+              </form>
+              <div class="conversation-actions" id="conversation-actions" hidden>
+                <button id="export" class="text-btn">Export Markdown</button>
+                <button id="delete-chat" class="text-btn danger">Delete conversation</button>
+              </div>
+            </div>
+          </section>
+          <aside id="chat-settings" class="inspector" aria-label="Chat settings">
+            <div class="panel-heading"><h2>Chat settings</h2><button class="icon" id="close-settings" aria-label="Hide settings" title="Hide settings">×</button></div>
+            <div class="setting-group">
+              <div class="split"><label for="effort">Effort</label><output id="effort-value" for="effort" class="value-chip">Medium</output></div>
+              <input id="effort" type="range" min="0" max="3" value="1" step="1">
+              <div class="range-ends"><span>Low</span><span>Max</span></div>
+              <p id="effort-description" class="hint"></p>
+            </div>
+            <div class="setting-group">
+              <strong>Active responder</strong>
+              <p id="chat-engine-hint" class="hint"></p>
+            </div>
+            <div class="setting-group" id="alteration-group" hidden>
+              <div class="split"><label for="alteration">Maximum alteration</label><output id="alteration-value" for="alteration" class="value-chip">85%</output></div>
+              <input id="alteration" type="range" min="0" max="100" step="1" value="85" aria-describedby="alteration-hint">
+              <div class="range-ends"><span>Original draft</span><span>Full rewrite</span></div>
+              <p id="alteration-hint" class="hint">Saved for this model. Word changes count toward the limit. Set it to 0% to see the original draft.</p>
+              <label class="check"><input id="editor-follow-prompt" type="checkbox" checked> Prioritize my prompt</label>
+              <p class="hint">Correct off-topic drafts within the alteration limit. Turn this off to copyedit the draft while keeping its meaning.</p>
+            </div>
+            <div class="setting-group">
+              <label for="mode">How should NUMB answer?</label>
+              <select id="mode">
+                <option value="Generate">Generate from model</option>
+                <option value="Hybrid">Generate with context</option>
+                <option value="Guided">Use selected files as context</option>
+                <option value="Grounded">Quote training passages</option>
+              </select>
+              <p id="mode-description" class="hint"></p>
+            </div>
+            <div class="setting-group" id="context-match-group">
+              <label for="context-match">Find reference context</label>
+              <select id="context-match">
+                <option value="auto">Auto context · only strong matches</option>
+                <option value="closest">Closest match · selected model only</option>
+              </select>
+              <p id="context-match-hint" class="hint">Closest match uses only the selected model’s training files.</p>
+            </div>
+            <div class="setting-group">
+              <label for="system">System prompt</label>
+              <textarea id="system" rows="5" maxlength="8000" placeholder="Describe the voice, format, or role you want."></textarea>
+              <p id="system-hint" class="hint"></p>
+              <label for="profiles" class="sr">Saved profiles</label>
+              <select id="profiles"><option value="">Load a voice profile</option></select>
+              <div class="profile-actions">
+                <button type="button" id="show-profile-form" class="text-btn">Save profile</button>
+                <button type="button" id="remove-profile" class="text-btn danger" hidden>Delete profile</button>
+              </div>
+              <form id="profile-form" class="inline-form" hidden>
+                <input id="profile-name" type="text" maxlength="55" placeholder="Profile name" aria-label="Profile name" required>
+                <button class="outline" type="submit">Save</button>
+              </form>
+            </div>
+            <details class="setting-group advanced">
+              <summary>Advanced reply settings</summary>
+              <p class="hint">Temperature controls variety. Top K limits the next-token choices. A seed helps repeat a result. Reply limit controls length.</p>
+              <div class="settings-grid">
+                <label>Temperature<input id="temperature" type="number" step=".05" min="0" max="2" value=".35" required></label>
+                <label>Top K<input id="top-k" type="number" step="1" min="1" max="256" value="32" required></label>
+                <label>Reply limit<input id="max-tokens" type="number" step="1" min="12" max="768" value="160" required></label>
+                <label>Seed<input id="chat-seed" type="number" step="1" min="0" max="4294967295" placeholder="Random"></label>
+              </div>
+              <label class="check"><input id="use-history" type="checkbox" checked> Use recent conversation</label>
+            </details>
+          </aside>
+        </div>
+      </section>
+
+      <section id="train-view" class="pane" aria-label="Train" hidden>
+        <header class="topbar">
+          <div class="top-title"><h1>Train</h1><p>Train on this PC from a folder of text.</p></div>
+          <button type="button" class="outline" id="train-models">Saved models</button>
+        </header>
+        <div class="dashboard training-layout">
+          <form id="train-form" class="stack">
+            <section class="card">
+              <div class="section-title"><h2>Training data</h2><span class="section-symbol" aria-hidden="true">▤</span></div>
+              <p class="hint">Choose a built-in example set or a folder of your own text. Scan corpus lets you preview what NUMB will read.</p>
+              <label>Corpus
+                <select id="preset" name="preset">
+                  <option value="starter">Starter Library</option>
+                  <option value="workshop">Seabriar Field Station</option>
+                  <option value="custom">My text folders</option>
+                  <option value="mixed">Starter Library + my folders</option>
+                </select>
+              </label>
+              <p class="hint" id="preset-hint"></p>
+              <div id="custom-folder" hidden>
+                <label for="folder">Training folders</label>
+                <div class="inline-form"><textarea id="folder" name="folder" rows="2" placeholder="One folder per line"></textarea><button id="pick-folder" class="outline" type="button">Add folder</button></div>
+              </div>
+              <div id="data-format-field" hidden>
+                <label>Train on<select name="data_format" id="data-format">
+                  <option value="auto">Auto-detect text format</option>
+                  <option value="discord">Discord reply pairs</option>
+                  <option value="text">Plain text and labeled examples</option>
+                </select></label>
+                <p class="hint">Discord mode teaches replies between speakers. It strips timestamps, names, and group events.</p>
+                <button id="discord-settings" type="button" class="outline">Apply Discord training settings</button>
+              </div>
+              <div id="validation-folders">
+                <label for="validation-folder">Validation folders (optional)</label>
+                <div class="inline-form"><textarea id="validation-folder" name="validation_folder" rows="2" placeholder="One folder per line"></textarea><button id="pick-validation" class="outline" type="button">Add folder</button></div>
+                <p class="hint">Use separate folders to measure validation loss on text the model does not train on.</p>
+              </div>
+              <label id="streaming-control" class="check"><input type="checkbox" name="streaming" id="streaming"> Stream large text files from disk</label>
+              <div id="stream-limits" class="form-grid" hidden>
+                <label>Training limit (MiB)<input name="train_mib" type="number" min="0" max="1000000000" value="0"></label>
+                <label>Validation limit (MiB)<input name="validation_mib" type="number" min="0" max="1000000000" value="0"></label>
+                <p class="hint">0 reads the whole split. Streaming uses UTF-8 .txt and .txt.gz files. Add a separate validation folder to measure validation loss.</p>
+              </div>
+              <p class="hint" id="sample-limit-hint">Preview mode samples large files up to 64 MiB per split. Use streaming for larger runs.</p>
+              <div class="card-actions">
+                <button id="inspect" type="button" class="outline">Scan corpus</button>
+                <label id="file-cap" class="inline-label">Text per file (MiB)<input name="max_mib" type="number" min="1" max="64" value="8" required></label>
+              </div>
+              <div id="scan-result" class="scan-result" hidden></div>
+            </section>
+
+            <section class="card">
+              <div class="section-title"><h2>Model and compute</h2><span class="section-symbol" aria-hidden="true">◇</span></div>
+              <p class="hint">For your first run, choose Small and Fine-tune NUMB Starter. Keep Auto for device selection.</p>
+              <div class="form-grid">
+                <label>Engine<select name="engine" id="engine"><option value="transformer">Transformer · PyTorch</option><option value="statistical">Statistical · built-in Python</option></select></label>
+                <label>Run name<input name="name" id="run-name" type="text" maxlength="70" placeholder="Optional"></label>
+              </div>
+              <p id="engine-hint" class="hint"></p>
+              <fieldset><legend>Model size</legend><div class="size-options" id="sizes"></div></fieldset>
+              <div class="form-grid">
+                <label id="device-field">Training device<select name="device" id="device"><option value="auto">Auto</option><option value="cpu">CPU</option><option value="cuda">CUDA GPU</option><option value="directml">Windows GPU (DirectML)</option><option value="xpu">Intel GPU (XPU)</option><option value="mps">Apple MPS</option></select></label>
+                <label id="workers-label"><span>CPU workers</span><input id="workers" name="workers" type="number" min="1" max="64" value="4" required></label>
+              </div>
+              <div id="neural-options" hidden>
+                <div class="form-grid">
+                  <label>Starting weights<select id="initialization" name="initialization"><option value="scratch">Random weights</option><option value="starter">Fine-tune NUMB Starter</option></select></label>
+                  <label>Epochs<input name="epochs" type="number" min="1" max="100000" value="8" required></label>
+                  <label>Learning rate<input name="lr" type="number" step="any" min=".000001" max=".1" value=".0008" required></label>
+                  <label>Batch size (0 = auto)<input name="batch" type="number" min="0" max="1024" value="0" required></label>
+                  <label id="validation-percent">Automatic validation (%)<input name="validation" type="number" min="0" max="50" value="10" required></label>
+                  <label>Steps / epoch (0 = all)<input name="steps" type="number" min="0" max="10000000" value="0" required></label>
+                  <label>Training seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
+                </div>
+                <label class="check"><input name="mixed_precision" type="checkbox" checked> Use bfloat16 on compatible CUDA GPUs</label>
+                <details id="advanced-train">
+                  <summary>Advanced training settings</summary>
+                  <div class="form-grid advanced-grid">
+                    <label>Optimizer<select name="optimizer"><option value="auto">Auto</option><option value="standard">Standard AdamW</option><option value="fused">Fused AdamW (CUDA)</option></select></label>
+                    <label>Weight decay<input name="weight_decay" type="number" step="any" min="0" max="1" value=".04" required></label>
+                    <label>Gradient clip<input name="clip_norm" type="number" step="any" min=".01" max="100" value="1" required></label>
+                    <label>Validate every N epochs<input name="validate_every" type="number" min="1" max="1000" value="1" required></label>
+                    <label>Validation batch cap (0 = all)<input name="validation_batches" type="number" min="0" max="1000000" value="0" required></label>
+                    <label>Save every N epochs<input name="checkpoint_every" type="number" min="1" max="1000" value="1" required></label>
+                    <label>Early stopping patience (0 = off)<input name="patience" type="number" min="0" max="1000" value="0" required></label>
+                  </div>
+                  <label class="check"><input type="checkbox" name="index_passages" checked> Build a searchable corpus</label>
+                  <p class="hint">Turn off the search index for weights-only training. The app always saves the final and best validation checkpoints.</p>
+                </details>
+                <details class="hint"><summary>What do these training settings do?</summary>
+                  <p>An epoch is one pass through the examples. Learning rate sets how much the weights change per update. Batch size sets how many examples are processed together. Validation reserves examples to check learning. A step limit shortens each pass. The seed helps reproduce a run.</p>
+                </details>
+              </div>
+            </section>
+            <div class="train-actions">
+              <button type="submit" id="launch" class="primary">Start training <span>↗</span></button>
+              <button type="button" class="text-btn" id="drop-resume" hidden>Exit resume</button>
+            </div>
+          </form>
+
+          <aside class="stack training-side">
+            <section class="card run-card">
+              <div class="section-title split"><h2>Training run</h2><span id="job-state" class="value-chip neutral">Idle</span></div>
+              <p id="job-message">Training progress will appear here.</p>
+              <progress id="progress" max="1" value="0" aria-label="Training progress"></progress>
+              <div class="range-ends"><span id="job-count">Waiting for a run</span><span id="job-device"></span></div>
+              <p id="job-timing" class="hint"></p>
+              <div class="card-actions">
+                <button id="stop" type="button" class="outline danger" hidden>Stop run</button>
+                <button id="use-trained" type="button" class="primary" hidden>Open in chat ↗</button>
+              </div>
+            </section>
+            <section class="card">
+              <div class="section-title"><h2>Loss by epoch</h2></div>
+              <div class="chart-frame">
+                <canvas id="chart" role="img" aria-label="Training and validation loss chart"></canvas>
+                <p id="chart-empty">Available after the first Transformer epoch.</p>
+              </div>
+              <div id="chart-key" class="chart-key" hidden><span>Training</span><span>Validation</span></div>
+              <div id="loss-latest" class="hint"></div>
+            </section>
+            <section class="card log-card">
+              <div class="section-title"><h2>Activity</h2></div>
+              <ol id="logs"><li>Ready.</li></ol>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <section id="models-view" class="pane" aria-label="Models" hidden>
+        <header class="topbar">
+          <div class="top-title"><h1>Models</h1><p>Choose a saved run or compare all five sizes.</p></div>
+          <button type="button" class="primary" id="new-model">Train a model <span>↗</span></button>
+        </header>
+        <div class="dashboard models-layout">
+          <h2>Saved models</h2>
+          <div id="model-library" class="model-library"></div>
+          <h2>Size reference</h2>
+          <div class="card table-card">
+            <table><thead><tr><th>Model</th><th>Transformer parameters*</th><th>Token context</th><th>Statistical context</th></tr></thead><tbody id="size-reference"></tbody></table>
+            <p class="hint">*Upper bound at the size’s full vocabulary. The learned vocabulary can be smaller.</p>
+          </div>
+        </div>
+      </section>
+      <section id="servers-view" class="pane" aria-label="Servers" hidden>
+        <header class="topbar"><div class="top-title"><h1>Servers</h1><p>Join a model shared by another NUMB host.</p></div></header>
+        <div class="page-scroll"><div class="settings-content stack">
+          <section class="block stack">
+            <h2>Discover servers</h2>
+            <form id="directory-form" class="inline-form">
+              <label>Shared directory <input id="directory-url" type="url" placeholder="https://directory.example.com"></label>
+              <button class="outline" type="submit">Refresh list</button>
+            </form>
+            <p class="hint">Leave the directory blank to see public servers running in this workspace.</p>
+            <p id="servers-status" class="hint" role="status"></p>
+            <div class="model-library" id="server-list"></div>
+          </section>
+          <section class="block stack">
+            <h2>Join by link</h2>
+            <form id="join-server-form" class="inline-form">
+              <label>Server URL<input type="url" id="join-server-url" placeholder="http://127.0.0.1:8770" required></label>
+              <button class="primary" type="submit">Join server</button>
+            </form>
+            <p class="hint">Run Host-NUMB.cmd to share models. An unlisted server is accessible by its link.</p>
+          </section>
+        </div></div>
+      </section>
+      <section id="settings-view" class="pane" aria-label="Settings" hidden>
+        <header class="topbar"><div class="top-title"><h1>Settings</h1><p>Customize this browser's NUMB workspace.</p></div></header>
+        <div class="page-scroll"><div class="settings-content stack">
+          <section class="block stack">
+            <h2>Appearance</h2>
+            <div class="form-grid">
+              <label>Theme<select id="appearance-theme"><option value="system">Match device</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+              <label>Density<select id="appearance-density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+              <label>Animation<select id="appearance-motion"><option value="system">Match device</option><option value="off">Off</option></select></label>
+              <label>Accent<select id="appearance-accent"><option value="lime">Lime</option><option value="blue">Blue</option><option value="purple">Purple</option></select></label>
+            </div>
+          </section>
+          <section class="block stack">
+            <h2>Chat</h2>
+            <label class="check"><input type="checkbox" id="appearance-custom" checked> Show custom model names in chat</label>
+            <label class="check"><input type="checkbox" id="appearance-enter" checked> Press Enter to send</label>
+            <label class="check"><input type="checkbox" id="appearance-details"> Expand response details automatically</label>
+            <label class="check"><input type="checkbox" id="appearance-tooltips" checked> Show setting descriptions on hover or focus</label>
+          </section>
+          <section class="block stack">
+            <h2>Training profile</h2>
+            <p class="hint">Save the compute and optimization settings from the Train form for future runs. Folder paths are excluded.</p>
+            <div class="inline-form"><button id="save-training-profile" class="outline" type="button">Save current training settings</button>
+              <button id="restore-training-profile" class="outline" type="button">Load saved settings</button></div>
+          </section>
+          <button id="reset-appearance" class="outline" type="button">Reset workspace settings</button>
+        </div></div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

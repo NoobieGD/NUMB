@@ -1,0 +1,16 @@
+.notai/
+.venv/
+.directml/
+.directml-python/
+runtime/
+my-data/*
+!my-data/.keep
+__pycache__/
+*.py[cod]
+*.log
+*.gguf
+*.zip
+*.sqlite3*
+*.pt
+!bundled/starter-neural/latest.pt
+!bundled/starter-neural/corpus.sqlite3

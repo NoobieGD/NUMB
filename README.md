@@ -1,0 +1,165 @@
+# NUMB 1.0
+
+**Noobie's Unethical Model Base** is a local Python app for training and chatting with your own text models.
+
+## Open it
+
+On Windows, double-click **Start-NUMB.cmd**. For Transformer training and chat, install 64-bit Python 3.10 or later and run **Install-NUMB-CPU.cmd** once. The app opens a browser window on this PC. Keep the console window open while you use it.
+
+On any platform with Python 3.10 or later, run this command from the folder.
+
+```text
+python start.py
+```
+
+**NUMB Transformer** is the default chat engine. The bundled **NUMB Neural Starter** is a **NUMB-1.0-Small** decoder trained locally from random weights on original examples, a subset of human-written Dolly examples, and generated practice tasks. Its attention blocks read your prompt, recent turns, and optional context. The decoder predicts the next token, adds it to the conversation, and repeats until it finishes a reply. Reply details show the generator and the number of tokens it produced.
+
+Try a prompt with information that could never have been in the training data.
+
+```text
+Notes: Rowan left a silver map beside the window. Niko brought a green jacket.
+Question: What color is Rowan’s map?
+```
+
+**Generate from model** is the default. The Transformer uses its saved weights, your message, and recent chat. It checks generated drafts for transcript headers, repetition, and relevance. A checkpoint trained on raw chat logs may still struggle to answer new questions. Choose **Generate with context** to bring in passages from the selected model’s files, or **Quote training passages** to read the original text.
+
+## Local Assistant
+
+Choose **Local Assistant** in the responder menu to use the optional pretrained **Qwen3.5-2B** engine on its own. It runs on your CPU through llama.cpp. **NUMB + Local Assistant editor** uses the selected Transformer to write a draft. Local Assistant revises that draft using relevant excerpts from the selected model’s training library. If only a weak match is available, the editor uses it as a style sample.
+
+In the editor mode, **Maximum alteration** is saved separately for each model in your browser. **0%** displays the original draft. Higher values allow more word additions, deletions, and replacements. Capitalization and punctuation changes are free. If a revision exceeds the limit, NUMB tries once more and shows its original draft if the edit still cannot fit. Response details show the original draft, the measured changes, and any excerpts the editor was given.
+
+The Windows Desktop copy includes the model. To set it up on another 64-bit Windows PC, run `python start.py install-assistant` from the project folder and restart NUMB. The installer downloads about 1.31 GB, verifies both checksums, and writes the files under **.notai/assistant**. Inference uses only a local connection. On other platforms, put a compatible `llama-server` executable at `.notai/assistant/runtime/llama-server` and the matching Q4_K_M weights at `.notai/assistant/assistant.gguf`.
+
+Training with your files builds one of NUMB’s own models and a searchable library. The Local Assistant can use that library as context for a reply. Its pretrained weights do not change. Use **Grounded** to restrict matching to the selected model's corpus.
+
+The first Local Assistant reply loads the model into memory. Higher effort permits extra generation for reasoning and checks more passages. Accuracy can still vary, particularly for complex prompts. The app asks for missing questions or text when it can identify a missing reference.
+
+[Model card](https://huggingface.co/Qwen/Qwen3.5-2B) · [Quantized weights](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) · [Runtime](https://github.com/ggml-org/llama.cpp/releases/tag/b12973)
+
+## Train on your own files
+
+1. Put your text in **my-data** or any folder you choose. Subfolders are scanned automatically.
+2. Open **Train**, choose **My text folders**, and enter one path per line or click **Add folder** once per folder. **Scan corpus** previews the inputs. Use separate **Validation folders** to measure Transformer validation loss on held-out text. Otherwise the automatic validation percentage splits the training collection.
+3. Pick an engine and a size, then start the run. Training takes place in the local Python process. The browser shows step progress, elapsed time, an estimated time remaining, and loss by epoch for Transformer runs. A progress indicator stays visible when you switch to Chat. Open the saved model from **Train** or **Models**.
+4. Open the saved model in **Chat**. Use **Generate from model** to test what it learned in its weights. Use **Generate with context** to let it consult training passages while writing.
+
+Both splits accept plain text and .txt.gz directly. For a large archive, NUMB uses a prefix up to the per-file decompressed limit and up to 64 MiB total per split per run. **Scan corpus** identifies sampled files. The full multi-gigabyte archive is outside this trainer’s in-memory workflow.
+
+For multi-gigabyte datasets, choose **My text folders**, select **Transformer**, and enable **Stream large text files from disk**. Streaming reads UTF-8 .txt and .txt.gz in bounded batches. Set both split limits to **0** for the full files. Add separate validation folders, choose **1 epoch**, and set **Steps / epoch** to **0** for one full pass. Streaming validates on the separate split, learns the initial tokenizer from a small training sample when starting from scratch, and keeps generated weights without building a search index for the full text. It checks for shared files between splits. Use separately prepared datasets to avoid duplicate content across different files.
+
+Streaming saves a partial checkpoint every 1,000 batches. Resume re-reads the input to reach the last saved batch. A full pass over gigabytes of text can take a long time on CPU. A nonzero steps limit is useful for a short test run and reads only the first batches of each epoch.
+
+**Train → Advanced training settings** lets you cap validation batches, validate and save less often, stop early when validation stops improving, or skip the search index for weights-only training. The best validation epoch and the last epoch are saved automatically. CUDA Auto uses fused AdamW. Choose Standard AdamW if your build cannot use the fused optimizer. Save a reusable training profile in **Settings**.
+
+### Host a server
+
+1. Run **Host-NUMB.cmd**. Enter the folder IDs shown in **Models**, separated by commas to share several. Enter a public name and a description, and choose whether to list the server, require a password, enable the guest room, allow weight downloads, and show message content on the console.
+2. Share a guest URL printed in the console, or choose **Servers → Join** from a listed card. Each tab has its own model chats and sessions. The optional guest room lets guests talk to one another under temporary aliases.
+3. Use **Download models** to get individual inference weights or a ZIP with every shared model. Password protected hosts require the password before downloads. Import an individual file on desktop with `python start.py import-weights numb-model-1.pt --name "My downloaded model"`. Refresh the Models view afterward.
+
+**Public listing** makes the card discoverable. **Unlisted** keeps it off the directory and guests can still use the link. A password controls access independently. The default launcher binds locally. For LAN access, enable local network binding. LAN hosting with a password requires a TLS certificate and private key. For internet access, use an HTTPS reverse proxy or tunnel that forwards requests to the local guest port and preserves the public Host and Origin. Enter its public HTTPS origin in the wizard. Keep the host running while guests use it.
+
+Listed servers in the same workspace show up automatically. For discovery across machines, run **Host-NUMB-Directory.cmd** on a reachable machine behind an HTTPS reverse proxy, give the publishing key to the hosts you trust, and configure its URL on the hosts and in **Servers**. The directory receives only listing metadata and drops stale entries after 35 seconds. This release has no hosted global directory.
+
+The guest server never opens your training files, search indexes, chats, profiles, or Local Assistant. It does not record guest IPs in its console logs. Its optional message logs redact common addresses, phone numbers and credentials. Redaction can miss names and other identifying details. Host or download only checkpoints trained on material you can share. A reverse proxy or tunnel may have its own access logs.
+
+### Phone browser
+
+[NUMB Mobile](https://NoobieGD.github.io/NUMB-mobile/) trains a smaller neural model in the phone’s browser. It saves through IndexedDB and does not send files to the desktop trainer. [Mobile source](https://github.com/NoobieGD/NUMB-mobile)
+
+The **Starter Library** includes original conversation examples, everyday explanations, stories, short writing tasks, and a filtered set of human-written Databricks Dolly 15K examples. **Seabriar Field Station** includes a fictional station handbook and sample questions. **Starter Library + my folders** combines starter examples and custom material. [Dataset attribution](presets/DOLLY-DATA.md)
+
+NUMB reads UTF-8, UTF-16, UTF-32 with a BOM, Windows-1252 in recognized text formats, and readable UTF-8 files with unfamiliar extensions. Plain text, Markdown, HTML, source code, and logs can all be imported. PDFs, Word documents, images, archives, binary files, duplicate content, and hidden files are skipped. Export document text to plain text first. The default per-file cap is 8 MiB and can be changed in Train. The folder scan and training lists use memory in proportion to corpus size.
+
+Plain prose teaches continuation. Add pairs like these to teach a Transformer how to respond to ordinary instructions.
+
+```text
+System: You are a friendly field guide. Write plainly.
+
+User: Hey, when does the ferry run, and where should I wait?
+Assistant: The ferry leaves at 10:30 and 14:15. Meet at the visitor deck.
+
+User: Can you remind me where I wait for the return ferry?
+Assistant: Look for the yellow windsock at the quay.
+```
+
+You can use `Q:` and `A:` for FAQs. Put unrelated prose in a separate file for the cleanest parsing. Use several differently worded examples of a task when you want the model to handle paraphrases.
+
+A `.jsonl` file can also contain one object per line with `prompt` and `answer` fields. An optional `aliases` list supplies alternate phrasings of the same request. NUMB learns those phrasings for prompt matching and also uses them as examples when you train a Transformer.
+
+### Train a Discord chat model
+
+Put the Discord export in a training folder. In **Train → My text folders**, leave **Stream large text files from disk** off and choose **Discord reply pairs**. This mode reads exports with headers like `[DD/MM/YYYY HH:MM] name: message`. It teaches the Transformer to reply to nearby turns from a different speaker, with timestamps, speaker names, and service messages left out. It holds out whole conversation blocks for automatic validation.
+
+Select **Apply Discord training settings** to use **Small**, **CPU**, **4 threads** when available, **batch 64**, **5% validation**, and **steps per epoch 0** (all pairs). The button respects your selected starting weights. **Fine-tune NUMB Starter** uses 12 epochs at 0.0004. **Random weights** uses 18 epochs at 0.0008. The training corpus is your Discord folder in either case. Chat uses the checkpoint with the lowest validation loss. **Resume** continues from the latest epoch.
+
+To try the trained weights, select that model in **Chat**, choose **NUMB Transformer**, and use **Generate from model**. Test questions outside the export. Adjacent messages are approximate reply pairs, and a short Discord log offers little coverage for general instructions.
+
+## Pick an engine and a size
+
+| Engine | Training | Reply generation |
+|---|---|---|
+| Statistical | Python and SQLite. A single pass counts sequences of words and punctuation. Multiple workers split the corpus across CPU processes. | Looks up text passages and samples a variable-order language model. Ready to use without installing packages. |
+| Transformer | Train a decoder from random weights or fine-tune the bundled Small model. NUMB implements byte-pair tokenization, attention blocks, training, and decoding. PyTorch provides tensors, gradients, and compute. | Generates tokens conditioned on your prompt, system instruction, recent turns, and optional source context. Its learned pointer can reproduce specific details from context. |
+
+| Size | Statistical history | Transformer context | Maximum Transformer parameters |
+|---|---:|---:|---:|
+| Tiny | 2 tokens | 144 tokens | 179,009 |
+| Small | 3 tokens | 192 tokens | 510,913 |
+| Oeuvre | 4 tokens | 256 tokens | 3,050,689 |
+| Ode | 5 tokens | 384 tokens | 10,745,281 |
+| Parable | 6 tokens | 512 tokens | 39,927,297 |
+
+The Transformer’s learned vocabulary can be smaller than its cap. Begin with **Tiny** or **Small** when testing your dataset. **Parable** is the largest architecture and requires more useful examples and compute to make good use of its capacity. Check the Models view for the exact saved parameter count.
+
+### PyTorch for generation and training
+
+Install a PyTorch build for your version of Python and your hardware using the [official PyTorch installer selector](https://pytorch.org/get-started/locally/). Restart NUMB afterward. **Auto** tries available accelerators before CPU. You can also select a device explicitly in Train. The CPU thread count controls PyTorch’s parallel compute. On compatible CUDA devices, the bfloat16 checkbox enables mixed precision.
+
+Transformer settings include additional epochs, learning rate, batch size, validation percentage, steps per epoch, CPU threads, and training seed. The app draws training and held-out validation loss after each completed epoch. **Resume** uses the latest completed epoch, its optimizer state, and the original corpus and validation split. You can change the learning rate, device, and additional epoch count on resume. **Stop run** saves work through the most recent completed epoch and ends the current run at the next safe point.
+
+For a Small model, **Starting weights → Fine-tune NUMB Starter** initializes a new copy with the bundled decoder and tokenizer. It updates that copy using your files and saves an independent checkpoint. Random weights remain available for all five sizes. The statistical engine and passage lookup can still run with Python alone.
+
+## Chat controls
+
+The **Responder** menu selects what writes the answer. **NUMB Transformer** uses the trainable model. **Smart** uses the Local Assistant for open-ended suggestions and when NUMB cannot produce a relevant draft. **Local Assistant** is the direct choice for general questions. The **Model and training files** menu selects a checkpoint or reference library. Replies from the Local Assistant appear as it writes them. NUMB shows its progress while it checks drafts and publishes the selected answer afterward.
+
+- **Generate with context** looks for a useful reference and gives it to the Transformer along with the prompt. References appear in the response details.
+- **Generate from model** decodes a reply using the selected generator, prompt, and conversation.
+- **Use selected files as context** looks for useful references in the selected model’s files before generating.
+- **Find reference context** controls lookup in modes that use files. **Auto context** looks for strong matches. **Closest match** can include weaker matches from the selected model’s files. Response details label weak matches.
+- **Quote training passages** shows excerpts and their sources directly.
+- **Effort** changes passage search and draft budgets at any model size. With the Local Assistant, High and Max enable extra reasoning before the reply. You can inspect reference passages, see the seed and search counts, and recall a seed.
+- **System prompt** conditions Transformer generation. Corpus replies and statistical generation apply simple supported cues such as “one sentence,” “use bullets,” or `Start each answer with "Field note:"`. Save a voice profile to reuse a prompt.
+- **Sampling & context** lets you set temperature, top K, maximum reply size, a seed, and whether to use recent conversation. The reply limit is a token cap for the Generator and an approximate text length for corpus answers.
+- **Conversations** appear in the sidebar. Copy individual replies or export a whole chat as Markdown with its source paths.
+
+The bundled decoder is a small experimental language model. It performs best on short questions and concrete context. Longer explanations, unfamiliar instructions, and open-ended questions can produce incomplete or inaccurate text. Larger, more broadly trained models require substantially more data and compute.
+
+## Terminal commands
+
+```text
+python start.py hardware
+python start.py install-assistant
+python start.py chat "Can you help me plan a study session?" --chat-engine assistant
+python start.py scan --preset custom --folder "C:\path\to\text"
+python start.py train --engine statistical --size Oeuvre --preset custom --folder "C:\path\to\text" --workers 4
+python start.py train --engine transformer --size Tiny --device cpu --epochs 8 --lr 0.0008 --workers 4
+python start.py train --engine transformer --size Small --initialization starter --preset custom --folder "C:\path\to\text" --epochs 4 --lr 0.0004
+python start.py models
+python start.py chat "Can you help me repot a houseplant?" --effort High
+python start.py train --resume MODEL-ID --epochs 4 --lr 0.0004
+```
+
+Use `python start.py --help` or `python start.py train --help` for the flags. Use `--home PATH` before the command to select a separate workspace.
+
+The browser connects to `127.0.0.1`. Training and inference run on your computer. Conversation history, voice profiles, corpus indexes, and checkpoints stay in **.notai** by default. Keep or back up this folder to retain them. Generated replies appear as plain text in the local UI.
+### Windows GPU without CUDA
+
+On Windows, open **Start-NUMB-GPU.cmd** and select **Windows GPU (DirectML)** in Train. The Desktop GPU launcher uses a separate Python environment. The portable copy uses its bundled runtime. Both GPU launchers prefer port **8766**.
+
+To set up that environment on another PC, use Python 3.12 to create a virtual environment named `.directml` in the NUMB folder. Install `torch-directml` using that environment’s Python. DirectML runs in float32 for NUMB. The **Intel GPU (XPU)** choice is for hardware supported by an XPU-enabled PyTorch build.
+
+- [Microsoft’s DirectML and PyTorch setup](https://learn.microsoft.com/en-us/windows/ai/directml/gpu-pytorch-windows)
+- [PyTorch’s Intel XPU prerequisites](https://docs.pytorch.org/docs/stable/notes/get_start_xpu.html)
