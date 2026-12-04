@@ -6,6 +6,10 @@
 
 On Windows, double-click **Start-NUMB.cmd**. For Transformer training and chat, install 64-bit Python 3.10 or later and run **Install-NUMB-CPU.cmd** once. The app opens a browser window on this PC. Keep the console window open while you use it.
 
+### Update on Windows
+
+Close NUMB and finish any training runs, then double-click **Update-NUMB.cmd**. It checks GitHub for the latest release, verifies the standard ZIP checksum, and updates the app in place. It keeps trained models, chats, settings, and Local Assistant files. If your installation predates the updater, download the standalone CMD from GitHub Releases once and put it next to **Start-NUMB.cmd**.
+
 On any platform with Python 3.10 or later, run this command from the folder.
 
 ```text
