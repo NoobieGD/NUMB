@@ -16,7 +16,7 @@ from .checkpoint import portable_weights
 from .config import BASE_STYLE, NEURAL_FORMAT, NEURAL_SIZES, model_name
 from .decoding import WordDecoder, build_lexicon, clean_reply, reply_words
 from .subword import ASSISTANT, BOS, BYTE, END_EVIDENCE, EOS, EVIDENCE, FIRST_MERGE, PAD, SYSTEM, USER, Subwords
-from .transformer import Block, choose_device, device_label
+from .transformer import Block, choose_device, device_label, use_cuda_bf16
 
 
 FORMAT = NEURAL_FORMAT
@@ -358,7 +358,7 @@ class Decoder(nn.Module):
 
 def fit(path, training, validation, options, report, cancelled, on_checkpoint, fingerprint, resume=None, warm=None,
         streams=None, dialogue=False):
-    device = choose_device(options["device"])
+    device = choose_device(options["device"], options.get("device_index", -1))
     torch.set_num_threads(options["workers"])
     torch.manual_seed(options["seed"])
     config = NEURAL_SIZES[options["size"]]
@@ -397,7 +397,7 @@ def fit(path, training, validation, options, report, cancelled, on_checkpoint, f
     total = options["epochs"] * steps
     params = sum(parameter.numel() for parameter in model.parameters())
     label = device_label(device)
-    bf16 = bool(options["mixed_precision"] and device.type == "cuda" and torch.cuda.is_bf16_supported())
+    bf16 = use_cuda_bf16(device, options["mixed_precision"])
     report(message=f"{model_name(options['size'])} · {params:,} parameters · {label}",
            done=0, total=total, params=params, vocab=len(tokenizer), device_used=label, architecture=FORMAT,
            train_sequences=len(rows), validation_passages=len(validation), batch_used=batch_size,

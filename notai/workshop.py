@@ -68,6 +68,8 @@ def training_options(values):
         "validation_mib": bounded(values, "validation_mib", 0, 0, 10**9),
         "name": str(values.get("name", "")).strip()[:70],
         "device": choice(values, "device", "auto", {"auto", "cpu", "cuda", "mps", "xpu", "directml"}),
+        "device_index": bounded(values, "device_index", -1, -1, 63),
+        "tf32": values.get("tf32") is True,
         "workers": bounded(values, "workers", min(CPU_THREADS, 4), 1, 64),
         "epochs": bounded(values, "epochs", 8, 1, 100000),
         "lr": bounded(values, "lr", .0008, .000001, .1, float),
@@ -109,6 +111,9 @@ def chat_options(values):
         "max_tokens": bounded(values, "max_tokens", 160, 12, 768),
         "seed": secrets.randbits(32) if seed in ("", None) else bounded(values, "seed", 42, 0, 2**32 - 1),
         "device": choice(values, "device", "auto", {"auto", "cpu", "cuda", "mps", "xpu", "directml"}),
+        "device_index": bounded(values, "device_index", -1, -1, 63),
+        "threads": bounded(values, "threads", min(CPU_THREADS, 4), 1, 64),
+        "cpu_fallback": values.get("cpu_fallback") is True,
     }
 
 
@@ -430,9 +435,16 @@ class Workshop:
                 while not TORCH_GATE.acquire(timeout=.2):
                     if cancelled():
                         raise InterruptedError("Training stopped.")
+                restore_precision = None
                 try:
                     self.loaded = None
                     import torch
+                    from .transformer import choose_device
+
+                    selected = choose_device(options["device"], options["device_index"])
+                    if selected.type == "cuda":
+                        restore_precision = torch.get_float32_matmul_precision()
+                        torch.set_float32_matmul_precision("high" if options["tf32"] else "highest")
 
                     saved_format = checkpoint_format(torch.load(checkpoint, map_location="cpu", weights_only=True)) if resumed else NEURAL_FORMAT
                     if saved_format != NEURAL_FORMAT:
@@ -456,6 +468,8 @@ class Workshop:
                             checkpoint if resumed else None, warm, streams=streams,
                             dialogue=bool(summary.get("discord_pairs")))
                 finally:
+                    if restore_precision is not None:
+                        torch.set_float32_matmul_precision(restore_precision)
                     TORCH_GATE.release()
             else:
                 save()
@@ -640,12 +654,14 @@ class Workshop:
                 try:
                     from .transformer import generate, load_for_chat
                     checkpoint = path / "latest.pt"
-                    version = (checkpoint, checkpoint.stat().st_mtime_ns, opts["device"])
+                    version = (checkpoint, checkpoint.stat().st_mtime_ns, opts["device"], opts["device_index"])
                     if self.loaded is None or self.loaded[0] != version:
                         self.loaded = None
                         import torch
-                        torch.set_num_threads(min(CPU_THREADS, 4))
-                        self.loaded = (version, load_for_chat(checkpoint, opts["device"]))
+                        from .transformer import choose_device
+                        self.loaded = (version, load_for_chat(checkpoint, choose_device(opts["device"], opts["device_index"])))
+                    import torch
+                    torch.set_num_threads(opts["threads"])
                     grounding = [row["body"] for row in references]
                     samples = generate(self.loaded[1], prompt, history, opts["system"], grounding, opts, EFFORTS[opts["effort"]][2])
                 finally:
@@ -865,45 +881,66 @@ class Workshop:
             raise ValueError("The Transformer is training. Grounded mode is available while it runs.")
         try:
             import torch
-            from .transformer import choose_device
+            from .transformer import choose_device, device_label
 
             checkpoint = self.path(generator["id"]) / "latest.pt"
             best = checkpoint.with_name("best.pt")
             if generator.get("best_epoch") and best.is_file():
                 checkpoint = best
-            version = (checkpoint, checkpoint.stat().st_mtime_ns, opts["device"])
-            if self.loaded is None or self.loaded[0] != version:
-                self.loaded = None
-                torch.set_num_threads(min(CPU_THREADS, 4))
-                weights = torch.load(checkpoint, map_location="cpu", weights_only=True)
-                modern = checkpoint_format(weights) == NEURAL_FORMAT
-                if modern:
-                    from .neural import load
-
-                    loaded = load(checkpoint, choose_device(opts["device"]), weights)
-                else:
-                    from .transformer import load_for_chat
-
-                    loaded = load_for_chat(checkpoint, opts["device"], weights)
-                self.loaded = (version, loaded, modern)
+            torch.set_num_threads(opts["threads"])
+            fallback = False
+            try:
+                device = choose_device(opts["device"], opts["device_index"])
+            except ValueError:
+                if not opts["cpu_fallback"]:
+                    raise
+                device = torch.device("cpu")
+                fallback = True
             number = EFFORTS[opts["effort"]][2] + (2 if transcript or dialogue else 0)
             if not opts["temperature"]:
                 number = 1
-            if self.loaded[2]:
+
+            def sample_on(target):
+                version = (checkpoint, checkpoint.stat().st_mtime_ns, target)
+                if self.loaded is None or self.loaded[0] != version:
+                    self.loaded = None
+                    weights = torch.load(checkpoint, map_location="cpu", weights_only=True)
+                    modern = checkpoint_format(weights) == NEURAL_FORMAT
+                    if modern:
+                        from .neural import load
+                        loaded = load(checkpoint, target, weights)
+                    else:
+                        from .transformer import load_for_chat
+                        loaded = load_for_chat(checkpoint, target, weights)
+                    self.loaded = (version, loaded, modern)
+                if not self.loaded[2]:
+                    from .transformer import generate
+                    return [(clean_reply(text), None) for text in generate(self.loaded[1], query, history,
+                             opts["system"], [notes] if notes else [], opts, number) if text]
                 from .neural import decode
-
                 system = "" if dialogue and opts["system"] == BASE_STYLE else opts["system"]
-                samples = decode(self.loaded[1], query, history, system, notes, opts, number,
-                                 transcript=transcript, dialogue=dialogue)
-                if opts["force_reply"] and not any(edit_words(text) for text, _ in samples):
+                result = decode(self.loaded[1], query, history, system, notes, opts, number,
+                                transcript=transcript, dialogue=dialogue)
+                if opts["force_reply"] and not any(edit_words(text) for text, _ in result):
                     retry = {**opts, "temperature": max(.3, opts["temperature"])}
-                    samples = decode(self.loaded[1], query, history, system, notes, retry, 2,
-                                     transcript=transcript, dialogue=dialogue, constrain_words=False)
-            else:
-                from .transformer import generate
+                    return decode(self.loaded[1], query, history, system, notes, retry, 2,
+                                  transcript=transcript, dialogue=dialogue, constrain_words=False)
+                return result
 
-                samples = [(clean_reply(text), None) for text in generate(self.loaded[1], query, history, opts["system"],
-                                                              [notes] if notes else [], opts, number) if text]
+            if not fallback:
+                try:
+                    samples = sample_on(device)
+                except (RuntimeError, NotImplementedError):
+                    if device.type == "cpu" or not opts["cpu_fallback"]:
+                        raise
+                    self.loaded = None
+                    device = torch.device("cpu")
+                    fallback = True
+            if fallback:
+                if emit:
+                    emit("status", "GPU unavailable for this reply. Using CPU…")
+                samples = sample_on(device)
+            actual_compute = {"device_used": device_label(device), "cpu_fallback": fallback}
         finally:
             TORCH_GATE.release()
         accepted = [sample for sample in samples if acceptable(sample[0])]
@@ -912,15 +949,15 @@ class Workshop:
         if not candidates:
             if opts["force_reply"]:
                 return {"text": "Could you try asking that a different way?", "sources": [], "context_sources": [],
-                        "needs_context": True, "looked_at": looked_at, "drafts": number, "method": "Clarification"}
-            return unsupported(number)
+                        "needs_context": True, "looked_at": looked_at, "drafts": number, "method": "Clarification", **actual_compute}
+            return {**unsupported(number), **actual_compute}
         text, produced = max(candidates, key=lambda sample: (
             max(-1, draft_score(sample[0], query)) + len(set(key_terms(sample[0])) & topic_words) * .5))
         return {"text": text, "completion_tokens": produced, "generator_size": generator["size"],
                 "generator_id": generator["id"], "sources": [], "context_sources": self.reference_list(refs),
                 "looked_at": looked_at, "drafts": number, "decoding": "checked" if accepted else "draft",
                 "needs_context": not accepted,
-                "method": "NOTAI Transformer generation" if accepted else "Unverified model draft"}
+                "method": "NOTAI Transformer generation" if accepted else "Unverified model draft", **actual_compute}
 
     @staticmethod
     def focus_decoder_context(query, notes):

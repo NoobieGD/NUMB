@@ -1,4 +1,4 @@
-# NUMB 1.0.3
+# NUMB 1.0.4
 
 **Noobie's Unethical Model Base** is a local Python app for training and chatting with your own text models.
 
@@ -180,6 +180,8 @@ Use `python start.py --help` or `python start.py train --help` for the flags. Us
 
 The browser connects to `127.0.0.1`. Training and inference run on your computer. Conversation history, voice profiles, corpus indexes, and checkpoints stay in **.notai** by default. Keep or back up this folder to retain them. Generated replies appear as plain text in the local UI.
 ### Windows GPU without CUDA
+
+Open **Settings → GPU and compute** to see the GPUs detected by this Python environment and select a device and adapter for Transformer chat. You can set CPU threads and enable or disable CPU retry. Each Transformer reply shows the device it actually used. **Train** has a separate device and adapter selection, with bfloat16 and TF32 controls for compatible CUDA GPUs. Training uses the requested backend or reports an error.
 
 The **Windows GPU** ZIP includes a portable Python environment with PyTorch 2.4.1 and Microsoft DirectML. Extract the entire ZIP and run **Start-NUMB-GPU.cmd**. No separate Python or GPU backend install is needed to try DirectML on a supported Windows x64 PC. If Windows reports missing Microsoft Visual C++ DLLs, install the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vc14/vc_redist.x64.exe).
 

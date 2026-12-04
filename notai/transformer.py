@@ -92,24 +92,39 @@ def directml():
         return None
 
 
-def choose_device(name):
+def choose_device(name, index=-1):
+    if isinstance(name, torch.device):
+        return name
     if name == "auto":
         name = os.environ.get("NUMB_AUTO_DEVICE", "auto")
     if name in {"auto", "cuda"} and torch.cuda.is_available():
-        return torch.device("cuda")
+        return indexed_device("cuda", index, torch.cuda.device_count(), torch.cuda.current_device)
     if name in {"auto", "mps"} and torch.backends.mps.is_available():
-        return torch.device("mps")
+        return indexed_device("mps", index, 1, lambda: 0)
     if name in {"auto", "xpu"} and hasattr(torch, "xpu") and torch.xpu.is_available():
-        return torch.device("xpu")
+        return indexed_device("xpu", index, torch.xpu.device_count(), torch.xpu.current_device)
     if name in {"auto", "directml"}:
         backend = directml()
         if backend:
-            return backend.device()
+            return backend.device(adapter_index("DirectML", index, backend.device_count(), backend.default_device))
         if name == "directml":
             raise ValueError("DirectML is unavailable. Use Start-NUMB-GPU.cmd with the DirectML environment installed.")
     if name in {"auto", "cpu"}:
+        if name == "auto" and index >= 0:
+            raise ValueError("No GPU backend is available for the selected adapter.")
         return torch.device("cpu")
     raise ValueError(f"{name.upper()} is unavailable in this PyTorch installation.")
+
+
+def adapter_index(name, index, count, default):
+    selected = default() if index < 0 else index
+    if not 0 <= selected < count:
+        raise ValueError(f"{name} adapter {index} is unavailable. Choose a detected adapter or Automatic.")
+    return selected
+
+
+def indexed_device(name, index, count, default):
+    return torch.device(name, adapter_index(name.upper(), index, count, default))
 
 
 def device_label(device):
@@ -123,10 +138,25 @@ def device_label(device):
     return device.type.upper()
 
 
+def use_cuda_bf16(device, enabled):
+    if not enabled or device.type != "cuda":
+        return False
+    with torch.cuda.device(device):
+        return torch.cuda.is_bf16_supported()
+
+
 def hardware():
     backend = directml()
+    adapters = {
+        "cuda": [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())],
+        "xpu": [torch.xpu.get_device_name(i) for i in range(torch.xpu.device_count())]
+                if hasattr(torch, "xpu") and torch.xpu.is_available() else [],
+        "directml": [backend.device_name(i).rstrip("\x00") for i in range(backend.device_count())] if backend else [],
+        "mps": ["Apple GPU"] if torch.backends.mps.is_available() else [],
+    }
     return {
         "torch": torch.__version__,
+        "adapters": adapters,
         "cuda": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "",
         "mps": bool(torch.backends.mps.is_available()),
         "directml": backend.device_name(backend.default_device()).rstrip("\x00") if backend else "",
@@ -187,7 +217,7 @@ def validation(model, items, batch_size, device, cancelled):
 
 def train(path, corpus, options, report, cancelled, on_checkpoint, previous=None):
     config = SIZES[options["size"]]
-    device = choose_device(options["device"])
+    device = choose_device(options["device"], options.get("device_index", -1))
     torch.set_num_threads(options["workers"])
     torch.manual_seed(options["seed"])
     old = torch.load(previous, map_location="cpu", weights_only=True) if previous else None
@@ -221,7 +251,7 @@ def train(path, corpus, options, report, cancelled, on_checkpoint, previous=None
         steps = min(steps, options["steps"])
     total = options["epochs"] * steps
     label = device_label(device)
-    use_bf16 = bool(options["mixed_precision"] and device.type == "cuda" and torch.cuda.is_bf16_supported())
+    use_bf16 = use_cuda_bf16(device, options["mixed_precision"])
     report(message=f"{model_name(options['size'])} · {parameters:,} parameters · {label}",
            done=0, total=total, params=parameters, device_used=label, vocab=len(tokenizer),
            validation_passages=held_out, train_sequences=len(train_rows), precision="bfloat16" if use_bf16 else "float32")

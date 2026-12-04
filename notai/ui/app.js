@@ -39,8 +39,8 @@ function refreshPathHints() {
     }
 }
 let appearance = {...defaults};
-const profileFields = ["engine", "size", "device", "workers", "initialization", "epochs", "lr", "batch",
-    "validation", "steps", "seed", "mixed_precision", "optimizer", "weight_decay", "clip_norm",
+const profileFields = ["engine", "size", "device", "device_index", "workers", "initialization", "epochs", "lr", "batch",
+    "validation", "steps", "seed", "mixed_precision", "tf32", "optimizer", "weight_decay", "clip_norm",
     "validate_every", "validation_batches", "checkpoint_every", "patience", "index_passages"];
 function modelTitle(model) {
     return model.id === "starter-neural" ? "NUMB Starter (pretrained)" : model.name.replace(/^NOTAI(?=[ -])/, "NUMB");
@@ -49,6 +49,8 @@ const phaseNames = {idle: "Idle", running: "Running", stopping: "Stopping", fini
 const formatNumber = new Intl.NumberFormat();
 const compact = new Intl.NumberFormat(undefined, {notation: "compact", maximumFractionDigits: 2});
 const settingInputs = ["effort", "mode", "chat-engine", "context-match", "system", "temperature", "top-k", "max-tokens", "chat-seed", "use-history", "force-reply"];
+const computeDefaults = {device: "auto", adapter: "-1", threads: 4, fallback: true};
+let compute = {...computeDefaults};
 const state = {info: null, hardware: null, models: [], profiles: [], chats: [], active: null, job: null,
                view: "chat", busy: false, generation: 0, resume: null, retryAssistant: false};
 let toastTimer;
@@ -159,6 +161,7 @@ function setView(view) {
         if (state.job) requestAnimationFrame(() => drawChart(state.job.metrics));
     }
     if (view === "servers") refreshServers();
+    if (view === "settings") probeHardware();
 }
 
 function applyAppearance() {
@@ -379,7 +382,9 @@ function chatSettings() {
             chat_engine: $("chat-engine").value, context_match: $("context-match").value, system: $("system").value,
             temperature: $("temperature").value, top_k: $("top-k").value, max_tokens: $("max-tokens").value,
             seed: $("chat-seed").value, history: $("use-history").checked, alteration: Number($("alteration").value),
-            editor_follow_prompt: $("editor-follow-prompt").checked, force_reply: $("force-reply").checked};
+            editor_follow_prompt: $("editor-follow-prompt").checked, force_reply: $("force-reply").checked,
+            device: compute.device, device_index: compute.device === "auto" || compute.device === "cpu" ? -1 : compute.adapter,
+            threads: compute.threads, cpu_fallback: compute.fallback};
 }
 
 function saveSettings() {
@@ -453,6 +458,7 @@ function renderMessage(message) {
                     toast("Sampling seed set to " + details.seed + ".");
                 }));
     if (details.finish_reason === "length") meta.append(node("span", "", "Reply limit reached"));
+    if (details.device_used) meta.append(node("span", "", details.device_used + (details.cpu_fallback ? " (GPU fallback)" : "")));
     if (details.method === "Unverified model draft") {
         meta.append(node("span", "", "This draft failed the relevance check."));
     }
@@ -607,6 +613,7 @@ async function reloadModels() {
 }
 
 function syncTraining() {
+    syncAdapters("training", $("device").value, $("training-adapter").value);
     const preset = $("preset").value;
     $("custom-folder").hidden = !["custom", "mixed"].includes(preset);
     $("preset-hint").textContent = {
@@ -649,6 +656,8 @@ function prepareResume(model) {
     $("validation-folder").value = "";
     $("streaming").checked = false;
     $("data-format").value = "text";
+    $("device").value = model.options.device || "auto";
+    syncAdapters("training", $("device").value, model.options.device_index ?? -1);
     for (const [keyName, value] of Object.entries(model.options)) {
         const input = form.elements.namedItem(keyName);
         if (!input) continue;
@@ -676,6 +685,7 @@ function lockResume(lock) {
 function trainValues() {
     const values = Object.fromEntries(new FormData($("train-form")));
     values.mixed_precision = $("train-form").elements.mixed_precision.checked;
+    values.tf32 = $("train-form").elements.tf32.checked;
     values.index_passages = $("train-form").elements.index_passages.checked;
     values.streaming = values.engine === "transformer" && values.preset === "custom" && $("streaming").checked;
     if ($("data-format-field").hidden) values.data_format = "text";
@@ -855,6 +865,18 @@ function renderJobTiming(job) {
 }
 
 function bind() {
+    $("go-compute-training").onclick = () => setView("train");
+    $("device").addEventListener("change", () => syncAdapters("training", $("device").value, -1));
+    for (const key of ["device", "adapter", "threads", "fallback"]) {
+        const field = $(key === "fallback" ? "chat-cpu-fallback" : "chat-" + key);
+        field.addEventListener("change", () => {
+            if (!field.reportValidity()) return;
+            compute[key] = field.type === "checkbox" ? field.checked : field.value;
+            if (key === "device") compute.adapter = "-1";
+            remember("compute", compute);
+            renderCompute();
+        });
+    }
     $("pick-model-folder").onclick = safe(async () => {
         const {folder} = await api("pick", {initial: $("import-model-folder").value.trim()});
         if (folder) $("import-model-folder").value = folder;
@@ -905,6 +927,7 @@ function bind() {
         for (const name of profileFields) {
             if (profile[name] === undefined) continue;
             const field = $("train-form").elements.namedItem(name);
+            if (name === "device_index") syncAdapters("training", $("device").value, profile[name]);
             if (field.type === "checkbox") field.checked = profile[name];
             else field.value = profile[name];
         }
@@ -1165,6 +1188,30 @@ function fillSizeInformation() {
     }
 }
 
+function syncAdapters(kind, backend, previous) {
+    const adapter = $(kind + "-adapter");
+    const names = state.hardware?.adapters?.[backend];
+    if (!state.hardware) {
+        if (previous !== "" && String(previous) !== "-1") adapter.dataset.pendingAdapter = previous;
+        return;
+    }
+    if (adapter.dataset.pendingAdapter != null) {
+        previous = adapter.dataset.pendingAdapter;
+        delete adapter.dataset.pendingAdapter;
+    }
+    const choices = names || [];
+    $(kind + "-adapter-field").hidden = !choices.length;
+    adapter.replaceChildren(new Option("Automatic", "-1"), ...choices.map((name, i) => new Option(i + " · " + name, String(i))));
+    adapter.value = choices[String(previous)] ? String(previous) : "-1";
+}
+
+function renderCompute() {
+    $("chat-device").value = compute.device;
+    $("chat-threads").value = compute.threads;
+    $("chat-cpu-fallback").checked = compute.fallback;
+    syncAdapters("chat", compute.device, compute.adapter);
+}
+
 function probeHardware() {
     if (!state.info || state.hardware || state.checkingHardware) return;
     state.checkingHardware = true;
@@ -1172,17 +1219,25 @@ function probeHardware() {
         state.hardware = result;
         const devices = {cuda: result.cuda, directml: result.directml, xpu: result.xpu, mps: result.mps};
         for (const [device, available] of Object.entries(devices)) {
-            const option = $("device").querySelector('[value="' + device + '"]');
-            option.disabled = !available;
-            option.dataset.title ||= option.textContent;
-            option.textContent = option.dataset.title + (available ? "" : " (unavailable here)");
+            for (const id of ["device", "chat-device"]) {
+                const option = $(id).querySelector('[value="' + device + '"]');
+                option.dataset.title ||= option.textContent;
+                option.textContent = option.dataset.title + (available ? "" : " (unavailable here)");
+            }
         }
+        $("compute-summary").textContent = Object.entries(result.adapters || {})
+            .flatMap(([backend, names]) => names.map((name, index) => backend.toUpperCase() + " " + index + " · " + name))
+            .join(" | ") || "No GPU backend detected by this Python runtime. Try Start-NUMB-GPU.cmd or Install-NUMB-GPU.cmd.";
+        renderCompute();
         $("hardware-tag").textContent = result.cuda ? "CUDA · " + result.cuda
             : result.directml ? "DirectML · " + result.directml
             : result.xpu ? "XPU · " + result.xpu
             : result.mps ? "Apple GPU · MPS" : result.threads + " CPU threads · " + (result.torch ? "PyTorch ready" : "Python engine");
         syncTraining();
-    }).catch(() => { $("hardware-tag").textContent = "Local CPU"; })
+    }).catch(() => {
+        $("hardware-tag").textContent = "Local CPU";
+        $("compute-summary").textContent = "Could not check GPU devices. Restart NUMB and try again.";
+    })
         .finally(() => { state.checkingHardware = false; });
 }
 
@@ -1197,6 +1252,8 @@ async function init() {
     }
     setInterval(refreshPathHints, 500);
     appearance = {...defaults, ...stored("appearance", {})};
+    compute = {...computeDefaults, ...stored("compute", {})};
+    renderCompute();
     $("directory-url").value = stored("directory-url", "");
     applyAppearance();
     addFieldHelp();
@@ -1209,7 +1266,7 @@ async function init() {
     $("hardware-tag").textContent = state.info.threads + " CPU threads";
     if (!state.info.torch_found) $("engine").value = "statistical";
     else if (state.info.neural_ready) $("initialization").value = "starter";
-    if (state.view === "train") probeHardware();
+    if (state.view === "train" || state.view === "settings") probeHardware();
     fillSizeInformation();
     const values = stored("chat-settings", {});
     for (const id of settingInputs) {

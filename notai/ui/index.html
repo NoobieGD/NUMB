@@ -14,7 +14,7 @@
     <aside class="sidebar" aria-label="Workspace navigation">
       <a class="brand" href="#chat" aria-label="NUMB home" title="Noobie's Unethical Model Base">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.0.3</b>
+        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.0.4</b>
       </a>
       <nav class="tabs" aria-label="Views">
         <button data-view="chat" class="selected"><span aria-hidden="true">◫</span>Chat</button>
@@ -224,6 +224,7 @@
               </div>
               <div id="neural-options" hidden>
                 <div class="form-grid">
+                  <label id="training-adapter-field">Training GPU adapter<select name="device_index" id="training-adapter"><option value="-1">Automatic</option></select></label>
                   <label>Starting weights<select id="initialization" name="initialization"><option value="scratch">Random weights</option><option value="starter">Fine-tune NUMB Starter</option></select></label>
                   <label>Epochs<input name="epochs" type="number" min="1" max="100000" value="8" required></label>
                   <label>Learning rate<input name="lr" type="number" step="any" min=".000001" max=".1" value=".0008" required></label>
@@ -233,6 +234,7 @@
                   <label>Training seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
                 </div>
                 <label class="check"><input name="mixed_precision" type="checkbox" checked> Use bfloat16 on compatible CUDA GPUs</label>
+                <label class="check"><input name="tf32" type="checkbox"> Use faster TF32 matrix math on compatible CUDA GPUs</label>
                 <details id="advanced-train">
                   <summary>Advanced training settings</summary>
                   <div class="form-grid advanced-grid">
@@ -354,6 +356,18 @@
             <label class="check"><input type="checkbox" id="appearance-enter" checked> Press Enter to send</label>
             <label class="check"><input type="checkbox" id="appearance-details"> Expand response details automatically</label>
             <label class="check"><input type="checkbox" id="appearance-tooltips" checked> Show setting descriptions on hover or focus</label>
+          </section>
+          <section class="block stack">
+            <h2>GPU and compute</h2>
+            <p class="hint" id="compute-summary">Checking available devices…</p>
+            <div class="form-grid">
+              <label>Transformer chat device<select id="chat-device"><option value="auto">Auto</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option><option value="directml">Windows GPU (DirectML)</option><option value="xpu">Intel XPU</option><option value="mps">Apple MPS</option></select></label>
+              <label id="chat-adapter-field">Chat GPU adapter<select id="chat-adapter"><option value="-1">Automatic</option></select></label>
+              <label>Chat CPU threads<input type="number" id="chat-threads" min="1" max="64" value="4" required></label>
+            </div>
+            <label class="check"><input type="checkbox" id="chat-cpu-fallback" checked> Retry on CPU when GPU chat fails</label>
+            <p class="hint">These controls apply to NUMB Transformer replies. Local Assistant uses its own runtime. Set the training device, adapter, and precision in Train.</p>
+            <button type="button" class="outline" id="go-compute-training">Open training settings</button>
           </section>
           <section class="block stack">
             <h2>Training profile</h2>
