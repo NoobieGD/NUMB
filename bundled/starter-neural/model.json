@@ -1,23 +1,39 @@
 {
-  "id": "starter-neural",
-  "name": "NOTAI Neural Starter",
-  "model": "NOTAI-1.0-Small",
+  "id": "starter-neural-11",
+  "name": "NUMB 1.1 Starter",
+  "model": "NUMB-1.1-Small",
   "options": {
     "size": "Small",
     "engine": "transformer",
     "preset": "starter",
+    "data_format": "auto",
     "folder": "",
-    "name": "NOTAI Neural Starter",
+    "validation_folder": "",
+    "streaming": false,
+    "train_mib": 0,
+    "validation_mib": 0,
+    "name": "NUMB 1.1 Starter",
     "device": "cpu",
+    "device_index": -1,
+    "tf32": false,
     "workers": 4,
     "epochs": 14,
-    "lr": 0.0018,
-    "batch": 24,
+    "lr": 0.001,
+    "batch": 16,
     "validation": 0,
     "steps": 0,
-    "seed": 963,
+    "seed": 71,
     "max_mib": 8,
-    "mixed_precision": true
+    "mixed_precision": true,
+    "initialization": "scratch",
+    "index_passages": true,
+    "validate_every": 1,
+    "validation_batches": 0,
+    "checkpoint_every": 1,
+    "patience": 0,
+    "weight_decay": 0.04,
+    "clip_norm": 1.0,
+    "optimizer": "auto"
   },
   "size": "Small",
   "engine": "transformer",
@@ -28,179 +44,137 @@
         "path": "starter/01-conversations.txt",
         "words": 1072,
         "passages": 21,
-        "bytes": 6199
+        "bytes": 6199,
+        "sampled": false
       },
       {
         "path": "starter/02-everyday-questions.txt",
         "words": 1763,
         "passages": 31,
-        "bytes": 9816
+        "bytes": 9816,
+        "sampled": false
       },
       {
         "path": "starter/03-creative-prompts.txt",
         "words": 1253,
         "passages": 22,
-        "bytes": 7002
+        "bytes": 7002,
+        "sampled": false
       },
       {
         "path": "starter/04-notai-instruction-examples.jsonl",
         "words": 2134,
         "passages": 29,
-        "bytes": 14338
+        "bytes": 14338,
+        "sampled": false
+      },
+      {
+        "path": "starter/05-practical-chat.txt",
+        "words": 1825,
+        "passages": 55,
+        "bytes": 10212,
+        "sampled": false
       },
       {
         "path": "starter/dolly-brainstorming.jsonl",
         "words": 86911,
         "passages": 1400,
-        "bytes": 582060
+        "bytes": 582060,
+        "sampled": false
       },
       {
         "path": "starter/dolly-creative-writing.jsonl",
         "words": 55258,
         "passages": 477,
-        "bytes": 335668
+        "bytes": 335668,
+        "sampled": false
       },
       {
         "path": "starter/dolly-general-qa.jsonl",
         "words": 169364,
         "passages": 1832,
-        "bytes": 1069332
+        "bytes": 1069332,
+        "sampled": false
       },
       {
         "path": "starter/dolly-open-qa.jsonl",
         "words": 151451,
         "passages": 2600,
-        "bytes": 999769
+        "bytes": 999769,
+        "sampled": false
       }
     ],
-    "passages": 6412,
-    "examples": 6412,
-    "words": 469206,
+    "passages": 6467,
+    "examples": 6467,
+    "discord_pairs": 0,
+    "words": 471031,
     "skipped": [],
     "skipped_total": 0,
-    "fingerprint": "8094b3ff0de6f0331a5d574445ddc5b38823878c33ef25828e8689c4b4d3037f"
+    "fingerprint": "1a2c63a7f5198947cd2560b42edcfd1626810bde8821f92e425a4fa9a7d0f963"
   },
   "metrics": [
     {
       "epoch": 1,
-      "train_loss": 5.40618,
-      "val_loss": 4.91862,
-      "tokens_per_second": 2702
+      "train_loss": 0.58787,
+      "val_loss": 4.85965,
+      "tokens_per_second": 3776
     },
     {
       "epoch": 2,
-      "train_loss": 4.75901,
-      "val_loss": 4.50226,
-      "tokens_per_second": 2726
+      "train_loss": 0.51368,
+      "val_loss": 5.01123,
+      "tokens_per_second": 3876
     },
     {
       "epoch": 3,
-      "train_loss": 4.43485,
-      "val_loss": 4.33602,
-      "tokens_per_second": 2666
+      "train_loss": 0.48847,
+      "val_loss": 4.90897,
+      "tokens_per_second": 3944
     },
     {
       "epoch": 4,
-      "train_loss": 4.18158,
-      "val_loss": 4.15896,
-      "tokens_per_second": 2736
+      "train_loss": 0.466,
+      "val_loss": 5.14957,
+      "tokens_per_second": 4219
     },
     {
       "epoch": 5,
-      "train_loss": 3.92194,
-      "val_loss": 3.9846,
-      "tokens_per_second": 2687
+      "train_loss": 0.46682,
+      "val_loss": 5.32505,
+      "tokens_per_second": 4155
     },
     {
       "epoch": 6,
-      "train_loss": 3.67627,
-      "val_loss": 3.87714,
-      "tokens_per_second": 2799
+      "train_loss": 0.45243,
+      "val_loss": 5.31778,
+      "tokens_per_second": 3954
     },
     {
       "epoch": 7,
-      "train_loss": 3.52428,
-      "val_loss": 3.68877,
-      "tokens_per_second": 2818
+      "train_loss": 0.44926,
+      "val_loss": 5.35763,
+      "tokens_per_second": 3954
     },
     {
       "epoch": 8,
-      "train_loss": 2.81397,
-      "val_loss": 3.83632,
-      "tokens_per_second": 2316
-    },
-    {
-      "epoch": 9,
-      "train_loss": 2.59975,
-      "val_loss": 3.95752,
-      "tokens_per_second": 2320
-    },
-    {
-      "epoch": 10,
-      "train_loss": 2.49359,
-      "val_loss": 3.96622,
-      "tokens_per_second": 2409
-    },
-    {
-      "epoch": 11,
-      "train_loss": 2.39087,
-      "val_loss": 4.00257,
-      "tokens_per_second": 2299
-    },
-    {
-      "epoch": 12,
-      "train_loss": 2.29634,
-      "val_loss": 3.95611,
-      "tokens_per_second": 2324
-    },
-    {
-      "epoch": 13,
-      "train_loss": 2.18792,
-      "val_loss": 3.94676,
-      "tokens_per_second": 3137
-    },
-    {
-      "epoch": 14,
-      "train_loss": 2.11062,
-      "val_loss": 4.01549,
-      "tokens_per_second": 3626
-    },
-    {
-      "epoch": 15,
-      "train_loss": 2.05872,
-      "val_loss": 4.09254,
-      "tokens_per_second": 3431
-    },
-    {
-      "epoch": 16,
-      "train_loss": 1.99186,
-      "val_loss": 4.10802,
-      "tokens_per_second": 3517
+      "train_loss": 0.43158,
+      "val_loss": 5.32209,
+      "tokens_per_second": 4014
     }
   ],
-  "created": 1796350091.758639,
+  "created": 1796433656.5644495,
   "training_recipe": {
-    "human_seed": 963,
-    "dolly_limit": 960,
-    "practice_seed": 8123,
-    "practice_examples": 1152,
-    "starter_multiplier": 2
+    "base": "NUMB 1.0 Starter",
+    "train_examples": 2713,
+    "heldout_examples": 274,
+    "focused_phase": true,
+    "training_note": "Original, generated, and Dolly examples. No external model used."
   },
-  "done": 0,
-  "total": 972,
   "params": 510913,
   "vocab": 1536,
   "device_used": "CPU",
-  "train_sequences": 2574,
-  "validation_passages": 214,
-  "precision": "float32",
-  "updated": 1796351091.509565,
-  "training_phases": [
-    {
-      "dolly_examples": 250,
-      "practice": 768,
-      "short_answer_practice": 480,
-      "epochs": 9
-    }
-  ]
+  "updated": 1796433874.1115491,
+  "instruction_revision": 11,
+  "inference_only": true,
+  "bundled_epoch": 7
 }

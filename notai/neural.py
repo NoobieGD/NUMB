@@ -550,9 +550,62 @@ def load(path, device, record=None):
         record = torch.load(path, map_location="cpu", weights_only=True)
     tokenizer = Subwords(record["merges"])
     tokenizer.lexicon = record.get("lexicon", [])
+    tokenizer.topic_priority = record.get("topic_priority", {})
     model = Decoder(record["size"], len(tokenizer))
     model.load_state_dict(record["model"])
     return model.to(device).eval(), tokenizer, device
+
+
+@torch.no_grad()
+def prompt_preferences(loaded, prompt, history, system, drafts):
+    """Compare each draft's likelihood with and without the user's request."""
+    model, tokenizer, device = loaded
+    turns = tuple((turn["role"], turn["text"]) for turn in history)
+    prefixes = (pack_prefix(tokenizer, model.context, prompt, system=system, history=turns),
+                pack_prefix(tokenizer, model.context, "", system=system, history=turns))
+    texts = list(dict.fromkeys(text for text, _ in drafts if text))
+    if not texts:
+        return {}
+    rows = []
+    ranges = []
+    for text in texts:
+        answer = tokenizer.encode(text)[:min(64, model.context - len(prefixes[0]) + 1)]
+        if not answer:
+            answer = [EOS]
+        for prefix in prefixes:
+            rows.append([*prefix, *answer[:-1]])
+            ranges.append((len(prefix) - 1, answer))
+    width = max(map(len, rows))
+    ids = torch.tensor([row + [PAD] * (width - len(row)) for row in rows], device=device)
+    hidden, _ = model.hidden(ids)
+    scores = []
+    for row, (offset, answer) in enumerate(ranges):
+        prediction = model.logits(hidden[row, offset: offset + len(answer)]).float()
+        scores.append(-F.cross_entropy(prediction, torch.tensor(answer, device=device)))
+    likelihoods = torch.stack(scores).tolist()
+    return {text: (likelihoods[i], likelihoods[i] - likelihoods[i + 1])
+            for i, text in zip(range(0, len(likelihoods), 2), texts)}
+
+
+@torch.no_grad()
+def choose_keyword_views(loaded, keywords, count):
+    """Choose useful views of the user's own words by initial decoder confidence."""
+    model, tokenizer, device = loaded
+    weights = getattr(tokenizer, "topic_priority", {})
+    words = [word for word in dict.fromkeys(keywords) if word in weights][:10]
+    if not words or count < 1:
+        return []
+    views = list(dict.fromkeys([" ".join(words[:2]), *words]))
+    rows = [pack_prefix(tokenizer, model.context, view) for view in views]
+    width = max(map(len, rows))
+    ids = torch.tensor([row + [PAD] * (width - len(row)) for row in rows], device=device)
+    hidden, _ = model.hidden(ids)
+    ends = torch.stack([hidden[i, len(row) - 1] for i, row in enumerate(rows)])
+    probs = F.softmax(model.logits(ends).float(), dim=-1)[:, BYTE:]
+    strength = probs.max(dim=1).values.tolist()
+    ranked = [value * max(weights.get(word, 1) for word in view.split()) for value, view in zip(strength, views)]
+    return [view for view, score in sorted(zip(views, ranked), key=lambda row: row[1], reverse=True)[:count]
+            if score >= .35]
 
 
 @torch.no_grad()

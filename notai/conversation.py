@@ -96,3 +96,23 @@ def arithmetic_answer(prompt):
     except (SyntaxError, ValueError, OverflowError):
         return ""
     return f"{original} = {result}"
+
+
+def prompt_context(prompt):
+    """Split user-provided notes from their request without searching files."""
+    match = re.match(
+        r"\A[ \t]*(?:notes|reference|context|passage|text|source)\s*:[ \t]*(.*?)\r?\n"
+        r"[ \t]*(?:question|request|prompt|task)\s*:[ \t]*(\S.*)\Z", prompt, re.I | re.S
+    )
+    if match and match[1].strip():
+        return match[2].strip(), match[1].strip()
+    return prompt, ""
+
+
+def prompt_keywords(prompt):
+    """Keep the request's content words as a second view of a long prompt."""
+    prompt = re.sub(r"\bwhat['’]s\b", "what is", prompt, flags=re.I)
+    prompt = re.sub(r"\bmic\b", "microphone", prompt, flags=re.I)
+    prompt = re.sub(r"\bvocabulary\b", "words", prompt, flags=re.I)
+    prompt = re.sub(r"\blivestream\b", "stream", prompt, flags=re.I)
+    return [word for word in terms(prompt) if len(word) >= 3]

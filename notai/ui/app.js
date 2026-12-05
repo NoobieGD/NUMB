@@ -42,8 +42,10 @@ let appearance = {...defaults};
 const profileFields = ["engine", "size", "device", "device_index", "workers", "initialization", "epochs", "lr", "batch",
     "validation", "steps", "seed", "mixed_precision", "tf32", "optimizer", "weight_decay", "clip_norm",
     "validate_every", "validation_batches", "checkpoint_every", "patience", "index_passages"];
+const bundledModels = ["starter-small", "starter-native", "starter-neural", "starter-neural-11"];
 function modelTitle(model) {
-    return model.id === "starter-neural" ? "NUMB Starter (pretrained)" : model.name.replace(/^NOTAI(?=[ -])/, "NUMB");
+    const name = model.name.replace(/^NOTAI(?=[ -])/, "NUMB");
+    return model.id.startsWith("starter-neural") ? name + " (pretrained)" : name;
 }
 const phaseNames = {idle: "Idle", running: "Running", stopping: "Stopping", finished: "Saved", failed: "Failed", cancelled: "Stopped"};
 const formatNumber = new Intl.NumberFormat();
@@ -195,8 +197,8 @@ function replyName(details) {
     if (/^(?:NOTAI|NUMB) Local Assistant/.test(details.model)) return details.model.replace(/^NOTAI(?=[ -])/, 'NUMB');
     const name = details.model_display_name || state.models.find(model => model.id === details.generator_id)?.name;
     const identifier = details.model_id || details.generator_id;
-    return appearance.custom && identifier && identifier !== "starter-neural" && identifier !== "starter-native" &&
-        name && !/^(?:NOTAI|NUMB)-1\.0-(Tiny|Small|Oeuvre|Ode|Parable)$/.test(name)
+    return appearance.custom && identifier && !bundledModels.includes(identifier) &&
+        name && !/^(?:NOTAI|NUMB)-[\d.]+-(Tiny|Small|Oeuvre|Ode|Parable)$/.test(name)
         ? name + (details.model.match(/ \[[^\]]+\]$/)?.[0] || "") : details.model.replace(/^NOTAI(?=[ -])/, 'NUMB');
 }
 
@@ -321,7 +323,7 @@ function refreshChatSettings() {
     $("effort-value").value = effort;
     $("effort").setAttribute("aria-valuetext", effort);
     const model = chosenModel();
-    const starter = state.models.find((item) => item.id === "starter-neural");
+    const starter = state.models.find((item) => item.id === state.info.default_model && item.engine === "transformer");
     const engine = $("chat-engine").value;
     const generator = model?.engine === "transformer" ? model : starter;
     const neural = engine === "trained" || engine === "smart";
@@ -549,6 +551,11 @@ async function reloadChats() {
 function openModel(identifier) {
     $("model-select").value = identifier;
     remember("model", identifier);
+    if (identifier === "starter-neural-11") {
+        $("chat-engine").value = "trained";
+        $("mode").value = "Generate";
+        saveSettings();
+    }
     refreshChatSettings();
     setView("chat");
     $("prompt").focus();
@@ -579,7 +586,7 @@ function renderModels() {
         card.append(panel);
         const actions = node("div", "card-actions");
         actions.append(button("Open in chat", "outline", () => openModel(model.id)));
-        if (model.id === "starter-neural") {
+        if (model.id === state.info.default_model && model.engine === "transformer") {
             actions.append(button("Fine-tune", "text-btn", () => {
                 state.resume = null;
                 lockResume(false);
@@ -601,9 +608,9 @@ function renderModels() {
 async function reloadModels() {
     const restored = stored("model", state.info.default_model);
     const desired = $("model-select").value ||
-        (["starter-small", "starter-native"].includes(restored) ? state.info.default_model : restored);
+        (bundledModels.includes(restored) ? state.info.default_model : restored);
     state.models = await api("models");
-    state.models = state.models.filter(model => !["starter-small", "starter-native", "starter-neural"].includes(model.id)
+    state.models = state.models.filter(model => !bundledModels.includes(model.id)
         || model.id === state.info.default_model);
     fillSelect($("model-select"), state.models.map((model) => ({
         label: modelTitle(model) + (model.engine === "transformer" ? "" : " · Text library"), value: model.id
@@ -1290,6 +1297,15 @@ async function init() {
             saveSettings();
         }
         remember("generate-from-weights-default", true);
+    }
+    if (state.info.default_model === "starter-neural-11" && !stored("native-starter-11", false)) {
+        if (bundledModels.includes(stored("model", state.info.default_model))) {
+            $("chat-engine").value = "trained";
+            $("mode").value = "Generate";
+            if (values.temperature === undefined || Number(values.temperature) === .35) $("temperature").value = ".25";
+            saveSettings();
+        }
+        remember("native-starter-11", true);
     }
     if (values.system === undefined) $("system").value = state.info.base_system;
     $("folder").placeholder = "One folder per line, or use Add folder";

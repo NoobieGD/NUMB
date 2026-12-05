@@ -21,7 +21,8 @@ def export_weights(source, destination, dialogue):
     # The tokenizer is required for inference. Optimizer state, source paths,
     # excerpts, lexicon, metrics, and user-assigned names are never exported.
     torch.save({"format": NEURAL_FORMAT, "size": record["size"], "merges": record["merges"],
-                "model": record["model"], "shared_dialogue": bool(dialogue)}, destination)
+                "model": record["model"], "shared_dialogue": bool(dialogue),
+                "instruction_revision": record.get("instruction_revision", 0)}, destination)
 
 
 def import_weights(app, source, name):
@@ -38,7 +39,8 @@ def import_weights(app, source, name):
             raise ValueError("This checkpoint expands beyond the weight size limit.")
     record = torch.load(source, map_location="cpu", weights_only=True)
     allowed = {"format", "size", "merges", "model", "shared_dialogue"}
-    if not isinstance(record, dict) or set(record) != allowed or record["format"] != NEURAL_FORMAT:
+    if (not isinstance(record, dict) or not allowed <= set(record) <= allowed | {"instruction_revision"}
+            or record["format"] != NEURAL_FORMAT):
         raise ValueError("Choose a NUMB server inference-weight download.")
     size = record["size"]
     if size not in NEURAL_SIZES or not isinstance(record["merges"], list) or len(record["merges"]) > NEURAL_SIZES[size]["vocab"]:
@@ -63,6 +65,7 @@ def import_weights(app, source, name):
     now = time.time()
     write_json(target / "model.json", {"id": identifier, "size": size, "engine": "transformer",
                "name": name.strip()[:70] or model_name(size), "model": model_name(size), "options": options,
+               "instruction_revision": record.get("instruction_revision", 0),
                "inference_only": True, "corpus": {**corpus.summary(), "discord_pairs": int(bool(record["shared_dialogue"]))},
                "metrics": [], "created": now, "updated": now})
     return identifier

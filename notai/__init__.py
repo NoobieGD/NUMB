@@ -1,4 +1,4 @@
 """NUMB, a local language-model workshop."""
 
-VERSION = "1.0"
-APP_VERSION = "1.0.4"
+VERSION = "1.1"
+APP_VERSION = "1.1"

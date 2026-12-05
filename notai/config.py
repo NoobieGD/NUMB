@@ -18,7 +18,9 @@ BASE_STYLE = "Use clear, conversational language."
 DEFAULT_ALTERATION = 85
 CPU_THREADS = min(8, os.cpu_count() or 1)
 STARTER_ID = "starter-native"
-NEURAL_STARTER_ID = "starter-neural"
+NEURAL_STARTER_ID = "starter-neural-11"
+LEGACY_NEURAL_STARTER_ID = "starter-neural"
+STARTER_BUNDLE = ROOT / "bundled" / LEGACY_NEURAL_STARTER_ID
 NEURAL_FORMAT = "notai-subword-1"
 NEURAL_SIZES = {
     **SIZES,

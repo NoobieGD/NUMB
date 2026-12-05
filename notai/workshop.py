@@ -16,8 +16,9 @@ from pathlib import Path
 from . import VERSION
 from .assistant import MODEL_NAME, LocalAssistant, clip
 from .config import (BASE_STYLE, CPU_THREADS, DEFAULT_ALTERATION, EFFORTS, NEURAL_FORMAT, NEURAL_SIZES,
-                     NEURAL_STARTER_ID, ROOT, SIZES, STARTER_ID, model_name, parameter_budget)
-from .conversation import arithmetic_answer, missing_material, relevant_passages
+                     LEGACY_NEURAL_STARTER_ID, NEURAL_STARTER_ID, ROOT, SIZES, STARTER_BUNDLE,
+                     STARTER_ID, model_name, parameter_budget)
+from .conversation import arithmetic_answer, missing_material, prompt_context, prompt_keywords, relevant_passages
 from .corpus import Corpus, scan, source_roots
 from .decoding import alteration_percent, clean_reply, edit_words, reply_shape, reply_words
 from .stream_data import stream_splits
@@ -106,7 +107,7 @@ def chat_options(values):
         "editor_follow_prompt": bool(values.get("editor_follow_prompt", True)),
         "history": bool(values.get("history", True)),
         "force_reply": values.get("force_reply") is True,
-        "temperature": bounded(values, "temperature", .35, 0, 2, float),
+        "temperature": bounded(values, "temperature", .25, 0, 2, float),
         "top_k": bounded(values, "top_k", 32, 1, 256),
         "max_tokens": bounded(values, "max_tokens", 160, 12, 768),
         "seed": secrets.randbits(32) if seed in ("", None) else bounded(values, "seed", 42, 0, 2**32 - 1),
@@ -204,9 +205,14 @@ class Workshop:
                 raise RuntimeError(state.get("message", "The starter model could not be initialized."))
         files = ("corpus.sqlite3", "latest.pt", "model.json")
         installed = self.path(NEURAL_STARTER_ID)
-        bundle = ROOT / "bundled" / NEURAL_STARTER_ID
+        bundle = STARTER_BUNDLE
         if not all((installed / filename).is_file() for filename in files) and all(
                 (bundle / filename).is_file() for filename in files):
+            manifest = json.loads((bundle / "model.json").read_text(encoding="utf-8"))
+            if manifest.get("id") != NEURAL_STARTER_ID:
+                installed = self.path(LEGACY_NEURAL_STARTER_ID)
+                if all((installed / filename).is_file() for filename in files):
+                    return
             installed.mkdir(exist_ok=True)
             for filename in files:
                 target = installed / filename
@@ -215,10 +221,15 @@ class Workshop:
                 staging.replace(target)
 
     def neural_ready(self):
-        return importlib.util.find_spec("torch") is not None and (self.path(NEURAL_STARTER_ID) / "latest.pt").is_file()
+        return importlib.util.find_spec("torch") is not None and self.neural_starter() is not None
+
+    def neural_starter(self):
+        return next((identifier for identifier in (NEURAL_STARTER_ID, LEGACY_NEURAL_STARTER_ID)
+                     if (self.path(identifier) / "latest.pt").is_file()
+                     and (self.path(identifier) / "model.json").is_file()), None)
 
     def default_model(self):
-        return NEURAL_STARTER_ID if self.neural_ready() else STARTER_ID
+        return self.neural_starter() if self.neural_ready() else STARTER_ID
 
     def info(self):
         return {"version": VERSION, "sizes": {size: {**spec, "params": parameter_budget(spec)}
@@ -321,7 +332,7 @@ class Workshop:
             if self.job["status"] in {"running", "stopping"}:
                 raise ValueError("A training run is already active.")
             if resume:
-                if resume == NEURAL_STARTER_ID:
+                if resume in {NEURAL_STARTER_ID, LEGACY_NEURAL_STARTER_ID}:
                     raise ValueError("Fine-tune a new copy of the bundled decoder from the Train view.")
                 old = self.manifest(resume)
                 if old.get("inference_only"):
@@ -462,7 +473,7 @@ class Workshop:
                         fingerprint = corpus.fingerprint
                         if validation_corpus is not None:
                             fingerprint = hashlib.sha256(f"{fingerprint}:{validation_corpus.fingerprint}".encode()).hexdigest()
-                        warm = (self.path(NEURAL_STARTER_ID) / "latest.pt"
+                        warm = (self.path(self.neural_starter()) / "latest.pt"
                                 if options["initialization"] == "starter" and not resumed else None)
                         fit(checkpoint, training, validation, options, self.update, cancelled, save, fingerprint,
                             checkpoint if resumed else None, warm, streams=streams,
@@ -543,10 +554,10 @@ class Workshop:
                 )]
             started = time.monotonic()
             reply = self.make_reply(record, prompt, history[-8:] if opts["history"] else [], opts, emit)
-            label = (f"NOTAI Local Assistant [{opts['effort']}]" if reply.get("assistant_model")
-                     else model_name(reply.get("generator_size", record["size"]), opts["effort"]))
             named = (self.manifest(reply["generator_id"]) if reply.get("generator_id") and
                      reply["generator_id"] != record["id"] else record)
+            label = (f"NUMB Local Assistant [{opts['effort']}]" if reply.get("assistant_model")
+                     else f"{named.get('model') or model_name(named['size'])} [{opts['effort']}]")
             display_name = named.get("name")
             if reply.get("assistant_model") and opts["chat_engine"] == "assistant":
                 display_name = None
@@ -587,7 +598,7 @@ class Workshop:
             if record["engine"] == "transformer":
                 generator = record
             elif self.neural_ready():
-                generator = self.manifest(NEURAL_STARTER_ID)
+                generator = self.manifest(self.neural_starter())
             else:
                 generator = None
             if generator:
@@ -792,6 +803,12 @@ class Workshop:
         transcript = (generator["id"] != NEURAL_STARTER_ID and not dialogue and
                       any(re.search(r"discord|chat[-_ ]?(?:export|log)", Path(file["path"]).name, re.I)
                           for file in generator.get("corpus", {}).get("files", ())))
+        preferences = {}
+        keyword_confidence = {}
+        keyword_sources = {}
+        instruction = generator.get("instruction_revision") == 11
+        if opts["mode"] == "Generate" and instruction:
+            query, notes = prompt_context(prompt)
         clarification = opts["mode"] != "Generate" and missing_material(prompt, history)
         wellbeing = bool(re.fullmatch(r"(?:(?:hi|hey|hello)[, !]+)?how (?:are (?:you|u)(?: doing)?|"
                                       r"are things|is it going)[?.! ]*", prompt, re.I))
@@ -834,7 +851,7 @@ class Workshop:
                             notes += "\n"
                         notes += found["body"]
         if notes:
-            query, notes = self.focus_decoder_context(query, notes)
+            query, notes = self.focus_decoder_context(query, notes, instruction)
         query_words = set(key_terms(query))
         topic_words = query_words | set(key_terms(notes))
 
@@ -850,15 +867,20 @@ class Workshop:
                    for ref in reference_words):
                 return False
             words = key_terms(text)
+            anchors = keyword_sources.get(text)
+            if anchors and not anchors.intersection(prompt_keywords(text)):
+                return False
             if clarification:
                 return "question" in words and bool({"send", "paste", "share", "tell"} & set(words))
             if wellbeing:
                 return bool(set(seq) & {"well", "fine", "okay", "good", "great", "alright",
-                                        "tired", "busy", "better", "bad", "chilling", "hanging"})
+                                        "tired", "busy", "better", "bad", "chilling", "hanging", "ready"})
             if social:
                 return bool({"hello", "notai", "help", "welcome", "thank", "hi", "hey"} & set(terms(text)) or
                             re.match(r"(?:hi|hey|hello|you.re welcome)\b", text, re.I))
             if dialogue and yes_no and seq[0] in {"yes", "no", "sure", "yeah", "nah", "maybe", "yep", "nope"}:
+                return True
+            if instruction and len(seq) == 1 and set(seq) & (topic_words | set(reply_words(notes))):
                 return True
             if len(seq) < 3 and not (notes and words):
                 return bool(re.match(r"^(?:(?:yes|no|sure|yeah|nah)\b)[.! ]*$", text, re.I)
@@ -867,6 +889,8 @@ class Workshop:
                 return False
             overlap = set(words) & topic_words
             target = set(words) & query_words
+            if instruction and preferences.get(text, (0, 0))[1] >= .08 and len(seq) >= 3:
+                return preferences[text][0] >= -.85 or keyword_confidence.get(text, -10) >= -.65
             return (bool(overlap) and (len(overlap) >= 2 or bool(target) or len(words) <= 2)
                     and (bool(notes) or bool(target))
                     and len(overlap) / len(set(words)) >= (.40 if notes else .22))
@@ -917,14 +941,27 @@ class Workshop:
                     from .transformer import generate
                     return [(clean_reply(text), None) for text in generate(self.loaded[1], query, history,
                              opts["system"], [notes] if notes else [], opts, number) if text]
-                from .neural import decode
-                system = "" if dialogue and opts["system"] == BASE_STYLE else opts["system"]
+                from .neural import choose_keyword_views, decode, prompt_preferences
+                system = "" if (dialogue or instruction) and opts["system"] == BASE_STYLE else opts["system"]
                 result = decode(self.loaded[1], query, history, system, notes, opts, number,
                                 transcript=transcript, dialogue=dialogue)
+                if (instruction and not notes and not history and opts["system"] in {"", BASE_STYLE}
+                        and not re.search(r"\b(?:don't|not|never|without|only|exactly|pretend|write|draft)\b", query, re.I)):
+                    words = prompt_keywords(query)
+                    for view in choose_keyword_views(self.loaded[1], words, min(2, number)) if len(words) >= 2 else ():
+                        if view == query.casefold():
+                            continue
+                        alternatives = decode(self.loaded[1], view, (), "", "", {**opts, "temperature": 0}, 1)
+                        for text, score in prompt_preferences(self.loaded[1], view, (), "", alternatives).items():
+                            keyword_confidence[text] = score[0]
+                            keyword_sources.setdefault(text, set()).update(view.split())
+                        result.extend(alternatives)
                 if opts["force_reply"] and not any(edit_words(text) for text, _ in result):
                     retry = {**opts, "temperature": max(.3, opts["temperature"])}
-                    return decode(self.loaded[1], query, history, system, notes, retry, 2,
-                                  transcript=transcript, dialogue=dialogue, constrain_words=False)
+                    result = decode(self.loaded[1], query, history, system, notes, retry, 2,
+                                    transcript=transcript, dialogue=dialogue, constrain_words=False)
+                if instruction and not notes:
+                    preferences.update(prompt_preferences(self.loaded[1], query, history, system, result))
                 return result
 
             if not fallback:
@@ -952,7 +989,9 @@ class Workshop:
                         "needs_context": True, "looked_at": looked_at, "drafts": number, "method": "Clarification", **actual_compute}
             return {**unsupported(number), **actual_compute}
         text, produced = max(candidates, key=lambda sample: (
-            max(-1, draft_score(sample[0], query)) + len(set(key_terms(sample[0])) & topic_words) * .5))
+            max(-1, draft_score(sample[0], query)) + len(set(key_terms(sample[0])) & topic_words) * .5 +
+            sum(value * weight for value, weight in zip(preferences.get(sample[0], (0, 0)), (1.3, .45))) +
+            max(0, 1 + keyword_confidence.get(sample[0], -10)) * 3))
         return {"text": text, "completion_tokens": produced, "generator_size": generator["size"],
                 "generator_id": generator["id"], "sources": [], "context_sources": self.reference_list(refs),
                 "looked_at": looked_at, "drafts": number, "decoding": "checked" if accepted else "draft",
@@ -960,17 +999,23 @@ class Workshop:
                 "method": "NOTAI Transformer generation" if accepted else "Unverified model draft", **actual_compute}
 
     @staticmethod
-    def focus_decoder_context(query, notes):
+    def focus_decoder_context(query, notes, instruction=False):
         asking_for_fact = re.match(r"\s*(?:what (?:time|colou?r)|when|where|how many)\b", query, re.I)
-        if not asking_for_fact or re.search(r"\band (?:when|where|what|who|how)\b", query, re.I):
+        simple_fact = instruction and re.match(r"^\s*(?:who|is|was|are|does|did)\b", query, re.I)
+        compound = r"\b(?:and|or)\b" if instruction else r"\band (?:when|where|what|who|how)\b"
+        if (not asking_for_fact and not simple_fact) or re.search(compound, query, re.I):
             return query, notes
         topics = set(key_terms(query))
         parts = sentences(notes)
         if len(parts) < 2:
             return query, notes
-        ranked = sorted(((len(topics & set(key_terms(part))), index, part) for index, part in enumerate(parts)),
+        subject = re.match(r"^\s*(?:is|was|are|does|did)\s+(?:the\s+)?([^\W\d_]+)", query, re.I) if instruction else None
+        anchor = subject[1].casefold() if subject else None
+        ranked = sorted(((len(topics & set(key_terms(part))) +
+                          2 * bool(anchor and anchor in reply_words(part)), index, part)
+                         for index, part in enumerate(parts)),
                         key=lambda item: (-item[0], item[1]))
-        if ranked[0][0] >= 2 and ranked[0][0] > ranked[1][0]:
+        if ranked[0][0] >= (1 if instruction else 2) and ranked[0][0] > ranked[1][0]:
             notes = ranked[0][2]
         opening = re.fullmatch(r"\s*What time does (.+?) open\s*[?!.]*\s*", query, re.I)
         if opening:

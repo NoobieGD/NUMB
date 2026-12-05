@@ -21,7 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .config import BASE_STYLE, CPU_THREADS, NEURAL_STARTER_ID, ROOT
+from .config import BASE_STYLE, CPU_THREADS, NEURAL_STARTER_ID, STARTER_BUNDLE
+from .conversation import prompt_context
 from .decoding import clean_reply, reply_words
 from .directory import announce, valid_url
 from .lexical import draft_score
@@ -56,6 +57,7 @@ class SharedModel:
 
         torch.set_num_threads(min(CPU_THREADS, 4))
         record = torch.load(path, map_location="cpu", weights_only=True)
+        self.instruction = record.get("instruction_revision") == 11
         self.modern = checkpoint_format(record) != "legacy"
         if self.modern:
             from .neural import load
@@ -67,25 +69,29 @@ class SharedModel:
 
     def reply(self, prompt, history, force_reply=False):
         options = chat_options({"max_tokens": 96, "temperature": .35})
-        system = "" if self.dialogue else BASE_STYLE
+        system = "" if self.dialogue or self.instruction else BASE_STYLE
         if self.modern:
-            from .neural import decode
+            from .neural import decode, prompt_preferences
 
-            candidates = [s for s, _ in decode(self.loaded, prompt, history, system, "", options, 2,
-                                                 dialogue=self.dialogue)]
-            if force_reply and not any(reply_words(text) for text in candidates):
-                candidates = [s for s, _ in decode(self.loaded, prompt, history, system, "", options, 2,
-                                                    dialogue=self.dialogue, constrain_words=False)]
+            query, notes = prompt_context(prompt) if self.instruction else (prompt, "")
+            drafts = decode(self.loaded, query, history, system, notes, options, 2, dialogue=self.dialogue)
+            if force_reply and not any(reply_words(text) for text, _ in drafts):
+                drafts = decode(self.loaded, query, history, system, notes, options, 2,
+                                dialogue=self.dialogue, constrain_words=False)
+            candidates = [text for text, _ in drafts]
+            preferences = prompt_preferences(self.loaded, query, history, system, drafts) if self.instruction and not notes else {}
         else:
             from .transformer import generate
 
             candidates = [clean_reply(s) for s in generate(self.loaded, prompt, history, system, [], options, 2)]
+            preferences = {}
         candidates = [s for s in candidates if reply_words(s)]
         if not candidates:
             if force_reply:
                 return "Could you try asking that a different way?"
             return "This model couldn’t generate a reply. Try a shorter prompt."
-        return CONTACT.sub("[redacted]", max(candidates, key=lambda s: draft_score(s, prompt)))[:4000]
+        return CONTACT.sub("[redacted]", max(candidates, key=lambda s: draft_score(s, prompt) +
+                           3 * preferences.get(s, (0, 0))[1]))[:4000]
 
 
 class ShareServer(ThreadingHTTPServer):
@@ -392,7 +398,7 @@ def shareable_model(root, identifier, allow_custom, index):
     if folder.parent != root:
         raise ValueError("Choose a model folder inside this workspace.")
     if identifier == NEURAL_STARTER_ID and not (folder / "latest.pt").is_file():
-        folder = ROOT / "bundled" / NEURAL_STARTER_ID
+        folder = STARTER_BUNDLE
     manifest = folder / "model.json"
     if not manifest.is_file():
         raise ValueError("Model folder not found.")
@@ -440,7 +446,7 @@ def share(args):
         ids = sorted({NEURAL_STARTER_ID, *(p.parent.name for p in root.glob("*/latest.pt")
                                           if MODEL_ID.fullmatch(p.parent.name))})
         print("Available model folders: " + ", ".join(ids))
-        args.model = input("Model folder IDs (comma-separated, Enter for starter-neural): ").strip()
+        args.model = input(f"Model folder IDs (comma-separated, Enter for {NEURAL_STARTER_ID}): ").strip()
     if args.setup:
         args.name = input("Server name (Enter for NUMB server): ").strip()
         args.description = input("Server description (optional): ").strip()
