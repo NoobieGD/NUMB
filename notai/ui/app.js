@@ -39,10 +39,11 @@ function refreshPathHints() {
     }
 }
 let appearance = {...defaults};
-const profileFields = ["engine", "size", "device", "device_index", "workers", "initialization", "epochs", "lr", "batch",
-    "validation", "steps", "seed", "mixed_precision", "tf32", "optimizer", "weight_decay", "clip_norm",
+const networkFields = ["architecture", "width", "layers", "context", "vocab", "heads", "kernel", "state_size", "dropout", "tied"];
+const profileFields = ["engine", "size", ...networkFields, "device", "device_index", "workers", "initialization", "epochs", "lr", "batch",
+    "validation", "steps", "seed", "mixed_precision", "tf32", "optimizer", "schedule", "warmup", "weight_decay", "clip_norm",
     "validate_every", "validation_batches", "checkpoint_every", "patience", "index_passages"];
-const bundledModels = ["starter-small", "starter-native", "starter-neural", "starter-neural-11", "starter-neural-111"];
+const bundledModels = ["starter-small", "starter-native", "starter-neural", "starter-neural-11", "starter-neural-111", "starter-neural-112"];
 function modelTitle(model) {
     const name = model.name.replace(/^NOTAI(?=[ -])/, "NUMB");
     return model.id.startsWith("starter-neural") ? name + " (pretrained)" : name;
@@ -346,10 +347,10 @@ function refreshChatSettings() {
     const assistant = usingAssistant();
     $("chat-engine-hint").textContent = assistant ? state.info.assistant.model + " · runs on this PC"
         : mode === "Grounded" ? "Quotes from the selected training library."
-            : editing ? (model?.engine !== "transformer" ? "Select a NUMB Transformer for draft editing."
-                : Number(alteration) ? "This Transformer writes the draft. Local Assistant edits it using this model’s files."
-                    : "This Transformer writes the draft. Editing is off for this model.")
-            : neural ? (generator ? generator.name + " generates each reply." : "Install PyTorch and train or load a Transformer.")
+            : editing ? (model?.engine !== "transformer" ? "Select a NUMB neural model for draft editing."
+                : Number(alteration) ? "The selected model writes the draft. Local Assistant edits it using this model’s files."
+                    : "The selected model writes the draft. Editing is off.")
+            : neural ? (generator ? generator.name + " generates each reply." : "Install PyTorch and train or load a neural model.")
                 : "Samples word patterns learned by the selected statistical model.";
     $("effort-description").textContent = mode === "Grounded"
         ? "Checks up to " + (passages * 2) + " passages for each part of the prompt."
@@ -360,10 +361,10 @@ function refreshChatSettings() {
             : (editing || mode === "Generate" && neural) ? "Higher effort tries more draft replies from the selected model."
                 : "Checks more training passages at higher effort and can sample up to " + (neural ? neuralDrafts : lexical) + " drafts.";
     $("mode-description").textContent = editing
-        ? "The Transformer drafts from the conversation. The editor uses references from the selected model."
+        ? "The selected model drafts from the conversation. The editor uses references from that model."
         : {
         Hybrid: assistant ? "Answers naturally with relevant material from the selected corpus when available."
-            : neural ? "The Transformer reads your prompt and any relevant context, then writes a reply token by token."
+            : neural ? "The model reads your prompt and any relevant context, then writes a reply token by token."
             : "Matches your request to the selected statistical model’s training library.",
         Grounded: "Answers with passages from this model’s training library.",
         Guided: "Generates a draft with relevant passages as context and shows those passages alongside it.",
@@ -569,7 +570,10 @@ function renderModels() {
         const card = node("article", "card model-card");
         card.append(node("h3", "", modelTitle(model)), node("code", "", model.model.replace(/^NOTAI(?=[ -])/, "NUMB")));
         const meta = node("div", "model-meta");
-        meta.append(node("span", "", model.engine === "transformer" ? "Transformer" : "Statistical"),
+        const network = model.network || model.options?.network;
+        const architecture = network?.architecture || "transformer";
+        const label = state.info.architectures?.[architecture] || "Transformer";
+        meta.append(node("span", "", model.engine === "transformer" ? label : "Statistical"),
                     node("span", "", formatNumber.format(model.corpus.passages) + " passages"),
                     node("span", "", (model.disk_bytes / 1048576).toFixed(2) + " MiB"));
         card.append(meta);
@@ -579,6 +583,8 @@ function renderModels() {
         if (model.training_recipe?.source_bytes) {
             panel.append(node("p", "hint", (model.training_recipe.source_bytes / 1048576).toFixed(2) + " MiB starter text"));
         }
+        if (network) panel.append(node("p", "hint", network.layers + " layers · " + network.width + " hidden width · " +
+            network.context + " context tokens · " + (network.tied ? "Tied weights" : "Separate output weights")));
         if (model.params) panel.append(node("p", "hint", formatNumber.format(model.params) + " parameters · " + model.device_used));
         if (model.transitions) panel.append(node("p", "hint", formatNumber.format(model.transitions) + " learned transitions"));
         const latest = model.metrics.at(-1);
@@ -596,11 +602,12 @@ function renderModels() {
                 $("engine").value = "transformer";
                 $("preset").value = "custom";
                 $("sizes").querySelector('[value="Small"]').checked = true;
+                fillNetwork(state.info.starter_network);
                 $("initialization").value = "starter";
                 syncTraining();
                 setView("train");
             }));
-        } else if (model.engine === "transformer" && !model.inference_only) {
+        } else if (model.engine === "transformer" && !model.inference_only && !bundledModels.includes(model.id)) {
             actions.append(button("Resume", "text-btn", () => prepareResume(model)));
         }
         card.append(actions);
@@ -611,15 +618,49 @@ function renderModels() {
 async function reloadModels() {
     const restored = stored("model", state.info.default_model);
     const desired = $("model-select").value ||
-        (bundledModels.includes(restored) ? state.info.default_model : restored);
+        (bundledModels.includes(restored) && !stored("native-starter-112", false) ? state.info.default_model : restored);
     state.models = await api("models");
     state.models = state.models.filter(model => !bundledModels.includes(model.id)
-        || model.id === state.info.default_model);
+        || model.id === state.info.default_model || model.id === "starter-neural-111");
     fillSelect($("model-select"), state.models.map((model) => ({
         label: modelTitle(model) + (model.engine === "transformer" ? "" : " · Text library"), value: model.id
     })), "", desired);
     renderModels();
     refreshChatSettings();
+}
+
+function fillNetwork(network = {}) {
+    const form = $("train-form").elements;
+    for (const name of networkFields) {
+        const field = form.namedItem(name);
+        if (name === "tied") field.checked = network?.tied ?? true;
+        else if (name === "architecture") field.value = network?.architecture || "transformer";
+        else field.value = network?.[name] ?? (name === "dropout" ? "" : 0);
+    }
+}
+
+function currentNetwork(size, overrides = true) {
+    const spec = state.info?.sizes?.[size];
+    if (!spec) return null;
+    const form = $("train-form").elements;
+    const architecture = $("architecture").value;
+    const numeric = (name, value) => (overrides && Number(form.namedItem(name).value)) || value;
+    return {architecture, width: numeric("width", spec.width), context: numeric("context", spec.context),
+        vocab: numeric("vocab", spec.vocab),
+        layers: numeric("layers", architecture === "transformer" ? spec.layers : architecture === "wavenet" ? 4 : 2),
+        heads: architecture === "transformer" ? numeric("heads", spec.heads) : 0,
+        kernel: architecture === "wavenet" ? numeric("kernel", 3) : 0,
+        state_size: architecture === "ssm" ? numeric("state_size", 4) : 0,
+        dropout: overrides && form.dropout.value !== "" ? Number(form.dropout.value) : architecture === "transformer" ? 0 : .1,
+        tied: form.tied.checked};
+}
+
+function estimatedParameters(shape) {
+    const {width: d, vocab, layers, architecture, tied, kernel, state_size: state, context} = shape;
+    const perLayer = {transformer: 12*d*d + 13*d, gru: 6*d*d + 6*d, lstm: 8*d*d + 8*d,
+        wavenet: (2*kernel+1)*d*d + 5*d, ssm: 4*d*d + 3*d*state + 7*d + 2*state};
+    return vocab*d*(tied ? 1 : 2) + d*d + 3*d + 1 + layers*perLayer[architecture] +
+        (architecture === "transformer" ? context*d : 0);
 }
 
 function syncTraining() {
@@ -643,17 +684,34 @@ function syncTraining() {
     $("validation-folders").hidden = !neural;
     $("validation-percent").hidden = streaming || Boolean($("validation-folder").value.trim());
     const size = $("sizes").querySelector("input:checked")?.value;
-    const canWarmStart = state.info?.neural_ready && size === "Small";
+    const shape = currentNetwork(size);
+    const starter = state.info?.starter_network;
+    const canWarmStart = state.info?.neural_ready && size === "Small" && shape && starter &&
+        networkFields.every(key => shape[key] === starter[key]);
     $("initialization").querySelector('[value="starter"]').disabled = !canWarmStart;
     if (!canWarmStart && $("initialization").value === "starter") $("initialization").value = "scratch";
     $("workers-label").querySelector("span").textContent = neural ? "CPU threads" : "CPU workers";
+    const architecture = $("architecture").value;
+    $("heads-field").hidden = architecture !== "transformer";
+    $("kernel-field").hidden = architecture !== "wavenet";
+    $("state-size-field").hidden = architecture !== "ssm";
+    $("architecture-hint").textContent = {
+        gru: "Two recurrent layers by default, with a compact state for generating one token at a time.",
+        lstm: "Uses a separate memory cell in each recurrent layer.",
+        transformer: "Uses attention across tokens in the current context.",
+        wavenet: "Uses gated causal convolutions with increasing dilation to see earlier tokens.",
+        ssm: "Updates a compact diagonal state based on each token. This is a plain PyTorch implementation."
+    }[architecture];
+    $("architecture-estimate").textContent = shape ? formatNumber.format(estimatedParameters(shape)) +
+        " estimated parameters at the vocabulary cap" : "";
     $("engine-hint").textContent = neural
-        ? (state.hardware?.torch ? "PyTorch " + state.hardware.torch + " · local Transformer training."
+        ? (state.hardware?.torch ? "PyTorch " + state.hardware.torch + " · runs on this computer."
                                  : "PyTorch is required. See README.md for installation.")
         : "Learns variable-length word patterns in one pass. Uses CPU processes for parallel training.";
     if (state.info) {
         for (const [size, stats] of Object.entries(state.info.sizes)) {
-            $("size-" + size).textContent = neural ? compact.format(stats.params) + " params" : stats.order + " words";
+            $("size-" + size).textContent = neural ? compact.format(estimatedParameters(currentNetwork(size, false))) +
+                " preset params" : stats.order + " words";
         }
     }
     $("launch").firstChild.textContent = state.resume ? "Resume " + state.resume.name + " " : "Start training ";
@@ -667,6 +725,7 @@ function prepareResume(model) {
     $("streaming").checked = false;
     $("data-format").value = "text";
     $("device").value = model.options.device || "auto";
+    fillNetwork(model.network || model.options.network);
     syncAdapters("training", $("device").value, model.options.device_index ?? -1);
     for (const [keyName, value] of Object.entries(model.options)) {
         const input = form.elements.namedItem(keyName);
@@ -685,6 +744,8 @@ function lockResume(lock) {
                          "streaming", "train_mib", "validation_mib", "index_passages"]) {
         $("train-form").elements.namedItem(name).disabled = lock;
     }
+    for (const field of networkFields) $("train-form").elements.namedItem(field).disabled = lock;
+    $("reset-architecture").disabled = lock;
     for (const item of $("sizes").querySelectorAll("input")) item.disabled = lock;
     $("pick-folder").disabled = lock;
     $("pick-validation").disabled = lock;
@@ -695,6 +756,7 @@ function lockResume(lock) {
 function trainValues() {
     const values = Object.fromEntries(new FormData($("train-form")));
     values.mixed_precision = $("train-form").elements.mixed_precision.checked;
+    values.tied = $("train-form").elements.tied.checked;
     values.tf32 = $("train-form").elements.tf32.checked;
     values.index_passages = $("train-form").elements.index_passages.checked;
     values.streaming = values.engine === "transformer" && values.preset === "custom" && $("streaming").checked;
@@ -875,6 +937,17 @@ function renderJobTiming(job) {
 }
 
 function bind() {
+    const architectureForm = $("train-form").elements;
+    for (const field of networkFields) {
+        architectureForm.namedItem(field).addEventListener("input", () => {
+            if (field === "architecture") fillNetwork({architecture: $("architecture").value});
+            syncTraining();
+        });
+    }
+    $("reset-architecture").onclick = () => {
+        fillNetwork({architecture: $("architecture").value});
+        syncTraining();
+    };
     $("go-compute-training").onclick = () => setView("train");
     $("device").addEventListener("change", () => syncAdapters("training", $("device").value, -1));
     for (const key of ["device", "adapter", "threads", "fallback"]) {
@@ -1275,7 +1348,10 @@ async function init() {
     $("chat-engine").querySelector('[value="smart"]').disabled = !state.info.assistant.available;
     $("hardware-tag").textContent = state.info.threads + " CPU threads";
     if (!state.info.torch_found) $("engine").value = "statistical";
-    else if (state.info.neural_ready) $("initialization").value = "starter";
+    else if (state.info.neural_ready) {
+        fillNetwork({architecture: state.info.starter_network.architecture});
+        $("initialization").value = "starter";
+    }
     if (state.view === "train" || state.view === "settings") probeHardware();
     fillSizeInformation();
     const values = stored("chat-settings", {});
@@ -1301,14 +1377,16 @@ async function init() {
         }
         remember("generate-from-weights-default", true);
     }
-    if (state.info.default_model === "starter-neural-111" && !stored("native-starter-111", false)) {
+    if (state.info.default_model === "starter-neural-112" && !stored("native-starter-112", false)) {
         if (bundledModels.includes(stored("model", state.info.default_model))) {
             $("chat-engine").value = "trained";
             $("mode").value = "Generate";
             if (values.temperature === undefined || Number(values.temperature) === .35) $("temperature").value = ".25";
             saveSettings();
         }
-        remember("native-starter-111", true);
+        remember("model", bundledModels.includes(stored("model", state.info.default_model)) ?
+            state.info.default_model : stored("model", state.info.default_model));
+        remember("native-starter-112", true);
     }
     if (values.system === undefined) $("system").value = state.info.base_system;
     $("folder").placeholder = "One folder per line, or use Add folder";

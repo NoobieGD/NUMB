@@ -241,6 +241,13 @@ def argument_parser():
     train.add_argument("--name", default="")
     train.add_argument("--device", choices=["auto", "cpu", "cuda", "mps", "xpu", "directml"], default="auto")
     train.add_argument("--device-index", type=int, default=-1)
+    train.add_argument("--architecture", choices=["transformer", "gru", "lstm", "wavenet", "ssm"], default="transformer")
+    for field in ("width", "layers", "context", "vocab", "heads", "kernel", "state-size"):
+        train.add_argument("--" + field, type=int)
+    train.add_argument("--dropout", type=float)
+    train.add_argument("--untied", dest="tied", action="store_false")
+    train.add_argument("--schedule", choices=["constant", "cosine"], default="constant")
+    train.add_argument("--warmup", type=int, default=0)
     train.add_argument("--tf32", action="store_true", help="allow TF32 matrix math on supported CUDA GPUs")
     train.add_argument("--workers", type=int, default=4)
     train.add_argument("--epochs", type=int, default=8)

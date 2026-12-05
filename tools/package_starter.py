@@ -35,6 +35,8 @@ def main():
     build_index(index, corpus, 0, 1, lambda: False, lambda **_: None)
     index.replace(args.output / "corpus.sqlite3")
     saved = {name: weights[name] for name in ("format", "size", "merges", "model", "lexicon", "epoch")}
+    if "network" in weights:
+        saved["network"] = weights["network"]
     saved["instruction_revision"] = 111
     counts = Counter(word for p in corpus.passages if p.source.endswith(("/05-practical-chat.txt", "/06-everyday-objects.txt"))
                      for word in set(prompt_keywords(p.question)))

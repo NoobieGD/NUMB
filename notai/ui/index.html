@@ -14,7 +14,7 @@
     <aside class="sidebar" aria-label="Workspace navigation">
       <a class="brand" href="#chat" aria-label="NUMB home" title="Noobie's Unethical Model Base">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.1.1</b>
+        <span>NUMB<small>MODEL WORKSHOP</small></span><b>1.1.2</b>
       </a>
       <nav class="tabs" aria-label="Views">
         <button data-view="chat" class="selected"><span aria-hidden="true">◫</span>Chat</button>
@@ -42,7 +42,7 @@
           <div class="top-actions">
             <label class="picker">Responder
               <select id="chat-engine">
-                <option value="trained">NUMB Transformer</option>
+                <option value="trained">NUMB Neural Model</option>
                 <option value="smart">NUMB + Local Assistant editor</option>
                 <option value="assistant">Local Assistant · full chat</option>
                 <option value="statistical">Statistical model</option>
@@ -152,7 +152,7 @@
               </div>
               <label class="check"><input id="use-history" type="checkbox" checked> Use recent conversation</label>
               <label class="check"><input id="force-reply" type="checkbox"> Always show a draft</label>
-              <p class="hint">Show the Transformer’s best draft even if it fails the relevance check.</p>
+              <p class="hint">Show the local model’s best draft even if it fails the relevance check.</p>
             </details>
           </aside>
         </div>
@@ -211,9 +211,9 @@
 
             <section class="card">
               <div class="section-title"><h2>Model and compute</h2><span class="section-symbol" aria-hidden="true">◇</span></div>
-              <p class="hint">For your first run, choose Small and Fine-tune NUMB Starter. Keep Auto for device selection.</p>
+              <p class="hint">Pick an architecture before training. Fine-tune the Starter to keep its architecture and vocabulary.</p>
               <div class="form-grid">
-                <label>Engine<select name="engine" id="engine"><option value="transformer">Transformer · PyTorch</option><option value="statistical">Statistical · built-in Python</option></select></label>
+                <label>Engine<select name="engine" id="engine"><option value="transformer">Neural · PyTorch</option><option value="statistical">Statistical · built-in Python</option></select></label>
                 <label>Run name<input name="name" id="run-name" type="text" maxlength="70" placeholder="Optional"></label>
               </div>
               <p id="engine-hint" class="hint"></p>
@@ -223,6 +223,33 @@
                 <label id="workers-label"><span>CPU workers</span><input id="workers" name="workers" type="number" min="1" max="64" value="4" required></label>
               </div>
               <div id="neural-options" hidden>
+                <div class="setting-group">
+                  <label>Architecture<select id="architecture" name="architecture">
+                    <option value="gru">GRU · compact recurrent model</option>
+                    <option value="transformer" selected>Transformer · attention</option>
+                    <option value="lstm">LSTM · recurrent model with a memory cell</option>
+                    <option value="wavenet">WaveNet-style CNN · causal 1D convolutions</option>
+                    <option value="ssm">Selective state space · Mamba-inspired</option>
+                  </select></label>
+                  <p class="hint" id="architecture-hint"></p>
+                  <details id="architecture-settings">
+                    <summary>Customize architecture</summary>
+                    <p class="hint">Leave dimensions at 0 to use the size preset. Set regularization separately.</p>
+                    <div class="form-grid advanced-grid">
+                      <label>Hidden width<input name="width" type="number" min="0" max="768" step="8" value="0"></label>
+                      <label>Layers<input name="layers" type="number" min="0" max="16" value="0"></label>
+                      <label>Context tokens<input name="context" type="number" min="0" max="768" value="0"></label>
+                      <label>Subword vocabulary cap<input name="vocab" type="number" min="0" max="8192" value="0"></label>
+                      <label id="heads-field">Attention heads<input name="heads" type="number" min="0" max="16" value="0"></label>
+                      <label id="kernel-field" hidden>Convolution kernel width<input name="kernel" type="number" min="0" max="7" value="0"></label>
+                      <label id="state-size-field" hidden>State size per channel<input name="state_size" type="number" min="0" max="16" value="0"></label>
+                      <label>Dropout<input name="dropout" type="number" min="0" max=".5" step=".01" placeholder="Architecture default"></label>
+                    </div>
+                    <label class="check"><input name="tied" type="checkbox" checked> Tie input embeddings to output weights</label>
+                    <button class="outline" type="button" id="reset-architecture">Reset dimensions to preset</button>
+                  </details>
+                  <p class="hint" id="architecture-estimate"></p>
+                </div>
                 <div class="form-grid">
                   <label id="training-adapter-field">Training GPU adapter<select name="device_index" id="training-adapter"><option value="-1">Automatic</option></select></label>
                   <label>Starting weights<select id="initialization" name="initialization"><option value="scratch">Random weights</option><option value="starter">Fine-tune NUMB Starter</option></select></label>
@@ -233,12 +260,14 @@
                   <label>Steps / epoch (0 = all)<input name="steps" type="number" min="0" max="10000000" value="0" required></label>
                   <label>Training seed<input name="seed" type="number" min="0" max="4294967295" value="42" required></label>
                 </div>
-                <label class="check"><input name="mixed_precision" type="checkbox" checked> Use bfloat16 on compatible CUDA GPUs</label>
+                <label class="check"><input name="mixed_precision" type="checkbox" checked> Use bfloat16 for Transformer training on compatible CUDA GPUs</label>
                 <label class="check"><input name="tf32" type="checkbox"> Use faster TF32 matrix math on compatible CUDA GPUs</label>
                 <details id="advanced-train">
                   <summary>Advanced training settings</summary>
                   <div class="form-grid advanced-grid">
                     <label>Optimizer<select name="optimizer"><option value="auto">Auto</option><option value="standard">Standard AdamW</option><option value="fused">Fused AdamW (CUDA)</option></select></label>
+                    <label>Learning rate schedule<select name="schedule"><option value="constant">Constant</option><option value="cosine">Cosine decay</option></select></label>
+                    <label>Learning rate warmup steps<input name="warmup" type="number" min="0" max="1000000" value="0" required></label>
                     <label>Weight decay<input name="weight_decay" type="number" step="any" min="0" max="1" value=".04" required></label>
                     <label>Gradient clip<input name="clip_norm" type="number" step="any" min=".01" max="100" value="1" required></label>
                     <label>Validate every N epochs<input name="validate_every" type="number" min="1" max="1000" value="1" required></label>
@@ -276,7 +305,7 @@
               <div class="section-title"><h2>Loss by epoch</h2></div>
               <div class="chart-frame">
                 <canvas id="chart" role="img" aria-label="Training and validation loss chart"></canvas>
-                <p id="chart-empty">Available after the first Transformer epoch.</p>
+                <p id="chart-empty">Available after the first neural training epoch.</p>
               </div>
               <div id="chart-key" class="chart-key" hidden><span>Training</span><span>Validation</span></div>
               <div id="loss-latest" class="hint"></div>
@@ -361,12 +390,12 @@
             <h2>GPU and compute</h2>
             <p class="hint" id="compute-summary">Checking available devices…</p>
             <div class="form-grid">
-              <label>Transformer chat device<select id="chat-device"><option value="auto">Auto</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option><option value="directml">Windows GPU (DirectML)</option><option value="xpu">Intel XPU</option><option value="mps">Apple MPS</option></select></label>
+              <label>Neural chat device<select id="chat-device"><option value="auto">Auto</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option><option value="directml">Windows GPU (DirectML)</option><option value="xpu">Intel XPU</option><option value="mps">Apple MPS</option></select></label>
               <label id="chat-adapter-field">Chat GPU adapter<select id="chat-adapter"><option value="-1">Automatic</option></select></label>
               <label>Chat CPU threads<input type="number" id="chat-threads" min="1" max="64" value="4" required></label>
             </div>
             <label class="check"><input type="checkbox" id="chat-cpu-fallback" checked> Retry on CPU when GPU chat fails</label>
-            <p class="hint">These controls apply to NUMB Transformer replies. Local Assistant uses its own runtime. Set the training device, adapter, and precision in Train.</p>
+            <p class="hint">These controls apply to NUMB neural replies. Local Assistant uses its own runtime. Set the training device, adapter, and precision in Train.</p>
             <button type="button" class="outline" id="go-compute-training">Open training settings</button>
           </section>
           <section class="block stack">

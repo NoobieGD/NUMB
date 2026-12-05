@@ -119,4 +119,5 @@ def prompt_keywords(prompt):
     prompt = re.sub(r"\bplush\b(?!\s+toy\b)", "plush toy", prompt, flags=re.I)
     return [word for word in terms(prompt) if len(word) >= 3 and word not in {
         "check", "choose", "decide", "best", "suggest", "give", "find", "take", "look", "start",
+        "old", "new", "single", "clean", "spare", "extra", "left", "next", "second", "small", "few", "couple",
     }]

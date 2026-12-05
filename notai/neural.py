@@ -15,9 +15,10 @@ from torch import nn
 from torch.nn import functional as F
 from .checkpoint import portable_weights
 
-from .config import BASE_STYLE, NEURAL_FORMAT, NEURAL_SIZES, model_name
+from .config import ARCHITECTURES, BASE_STYLE, NEURAL_FORMAT, NEURAL_SIZES, model_name, network_config
 from .decoding import WordDecoder, build_lexicon, clean_reply, reply_words
 from .subword import ASSISTANT, BOS, BYTE, END_EVIDENCE, EOS, EVIDENCE, FIRST_MERGE, PAD, SYSTEM, USER, Subwords
+from .sequence import CausalWave, SelectiveState, directml_recurrent
 from .transformer import Block, choose_device, device_label, use_cuda_bf16
 
 
@@ -44,6 +45,9 @@ def examples(passages, seed, use_practice=False):
     for passage in passages:
         body = passage.text.strip()
         if not body:
+            continue
+        if passage.conversation_group is not None:
+            yield Example(passage.question, body, system=passage.system, history=passage.history)
             continue
         if passage.dialogue_block is not None:
             yield Example(passage.question, body)
@@ -293,14 +297,28 @@ def batches(rows, batch_size, device):
 
 
 class Decoder(nn.Module):
-    def __init__(self, size, vocab):
+    def __init__(self, size, vocab, network=None):
         super().__init__()
-        config = NEURAL_SIZES[size]
+        config = network_config(size, network)
         self.context = config["context"]
+        self.architecture = config["architecture"]
         width = config["width"]
         self.words = nn.Embedding(vocab, width)
-        self.positions = nn.Embedding(self.context, width)
-        self.blocks = nn.ModuleList(Block(width, config["heads"]) for _ in range(config["layers"]))
+        self.dropout = nn.Dropout(config["dropout"])
+        self.recurrent = None
+        if self.architecture in ("gru", "lstm"):
+            recurrent = nn.GRU if self.architecture == "gru" else nn.LSTM
+            self.recurrent = recurrent(width, width, config["layers"], batch_first=True,
+                                       dropout=config["dropout"] if config["layers"] > 1 else 0)
+        elif self.architecture == "wavenet":
+            self.blocks = nn.ModuleList(CausalWave(width, config["kernel"], 2 ** (index % 6))
+                                        for index in range(config["layers"]))
+        elif self.architecture == "ssm":
+            self.blocks = nn.ModuleList(SelectiveState(width, config["state_size"]) for _ in range(config["layers"]))
+        else:
+            self.positions = nn.Embedding(self.context, width)
+            self.blocks = nn.ModuleList(Block(width, config["heads"]) for _ in range(config["layers"]))
+        self.output = None if config["tied"] else nn.Linear(width, vocab, bias=False)
         self.norm = nn.LayerNorm(width)
         self.copy_query = nn.Linear(width, width // 2, bias=False)
         self.copy_key = nn.Linear(width, width // 2, bias=False)
@@ -312,17 +330,27 @@ class Decoder(nn.Module):
                 nn.init.zeros_(layer.bias)
 
     def hidden(self, ids, cache=None, keep=False):
-        offset = cache[0][0].shape[2] if cache else 0
-        x = self.words(ids) + self.positions(torch.arange(offset, offset + ids.shape[1], device=ids.device))
+        if self.recurrent is not None:
+            embedded = self.dropout(self.words(ids))
+            if embedded.device.type == "privateuseone":
+                hidden, state = directml_recurrent(self.recurrent, embedded, cache, self.architecture == "lstm")
+            else:
+                hidden, state = self.recurrent(embedded, cache)
+            return self.norm(self.dropout(hidden)), state if keep else None
+        x = self.words(ids)
+        if self.architecture == "transformer":
+            offset = cache[0][0].shape[2] if cache else 0
+            x = x + self.positions(torch.arange(offset, offset + ids.shape[1], device=ids.device))
+        x = self.dropout(x)
         states = []
         for index, block in enumerate(self.blocks):
             x, current = block(x, cache[index] if cache else None)
             if keep:
                 states.append(current)
-        return self.norm(x), states
+        return self.norm(self.dropout(x)), states
 
     def logits(self, hidden):
-        return F.linear(hidden, self.words.weight)
+        return F.linear(hidden, self.words.weight) if self.output is None else self.output(hidden)
 
     def copy_distribution(self, hidden, keys, mask):
         queries = self.copy_query(hidden).unsqueeze(1)
@@ -359,20 +387,28 @@ class Decoder(nn.Module):
 
 
 def fit(path, training, validation, options, report, cancelled, on_checkpoint, fingerprint, resume=None, warm=None,
-        streams=None, dialogue=False):
+        streams=None, dialogue=False, word_seed=None):
     device = choose_device(options["device"], options.get("device_index", -1))
     torch.set_num_threads(options["workers"])
     torch.manual_seed(options["seed"])
-    config = NEURAL_SIZES[options["size"]]
+    config = network_config(options["size"], options.get("network"))
     old = torch.load(resume or warm, map_location="cpu", weights_only=True) if resume or warm else None
     if old and (old.get("format", FORMAT) != FORMAT or "merges" not in old or old["size"] != options["size"]):
         raise ValueError("This checkpoint requires the matching NOTAI decoder size.")
+    if old and network_config(old["size"], old.get("network")) != config:
+        raise ValueError("Starting weights and the selected architecture must match.")
     if resume and old["fingerprint"] != fingerprint:
         raise ValueError("Restore the original text to resume, or start a new fine-tune.")
     sample = list(islice(streams[0].chunks(), 16)) if streams else None
-    tokenizer = Subwords(old["merges"]) if old else Subwords.learn(sample if streams else text_stream(training), config["vocab"])
+    seed_weights = torch.load(word_seed, map_location="cpu", weights_only=True) if word_seed else None
+    seed = old or seed_weights
+    tokenizer = Subwords(seed["merges"]) if seed else Subwords.learn(sample if streams else text_stream(training), config["vocab"])
     lexicon = sorted(set(build_lexicon(sample if streams else text_stream(training))) | set(old.get("lexicon", ()) if old else ()))
-    model = Decoder(options["size"], len(tokenizer)).to(device)
+    model = Decoder(options["size"], len(tokenizer), config)
+    if seed_weights:
+        with torch.no_grad():
+            model.words.weight.copy_(seed_weights["model"]["words.weight"])
+    model.to(device)
     foreach = True if device.type == "cpu" else False if device.type == "privateuseone" else None
     if options["optimizer"] == "fused" and device.type != "cuda":
         raise ValueError("Fused AdamW is available for CUDA. Choose Auto or Standard on this device.")
@@ -392,16 +428,17 @@ def fit(path, training, validation, options, report, cancelled, on_checkpoint, f
     if not rows and not streams:
         raise ValueError("The training corpus has no usable examples.")
     dialogue_batch = {"Tiny": 64, "Small": 64, "Oeuvre": 24, "Ode": 8, "Parable": 2}
-    batch_size = options["batch"] or (dialogue_batch[options["size"]] if dialogue else config["batch"])
+    batch_size = options["batch"] or (dialogue_batch[options["size"]] if dialogue else NEURAL_SIZES[options["size"]]["batch"])
     steps = options["steps"] if streams else math.ceil(len(rows) / batch_size)
     if options["steps"] and not streams:
         steps = min(steps, options["steps"])
     total = options["epochs"] * steps
     params = sum(parameter.numel() for parameter in model.parameters())
     label = device_label(device)
-    bf16 = use_cuda_bf16(device, options["mixed_precision"])
-    report(message=f"{model_name(options['size'])} · {params:,} parameters · {label}",
-           done=0, total=total, params=params, vocab=len(tokenizer), device_used=label, architecture=FORMAT,
+    bf16 = use_cuda_bf16(device, options["mixed_precision"] and config["architecture"] == "transformer")
+    report(message=f"{model_name(options['size'])} · {ARCHITECTURES[config['architecture']]} · {params:,} parameters · {label}",
+           done=0, total=total, params=params, vocab=len(tokenizer), device_used=label,
+           architecture=config["architecture"], network=config,
            train_sequences=len(rows), validation_passages=len(validation), batch_used=batch_size,
            precision="bfloat16" if bf16 else "float32")
     done = 0
@@ -410,12 +447,21 @@ def fit(path, training, validation, options, report, cancelled, on_checkpoint, f
     best_epoch = old.get("best_epoch", 0) if resume and best_path.is_file() else 0
     missed = 0
 
+    def learning_rate(step):
+        warmup = options.get("warmup", 0)
+        if step <= warmup:
+            return options["lr"] * step / warmup
+        if options.get("schedule") != "cosine" or total <= warmup:
+            return options["lr"]
+        proportion = min(1.0, (step - warmup - 1) / max(1, total - warmup - 1))
+        return options["lr"] * (.1 + .9 * (1 + math.cos(math.pi * proportion)) / 2)
+
     def save_checkpoint(epoch, metric, resume_step=0, loss_sum=0, tokens=0):
         nonlocal best_loss, best_epoch
         improved = metric and metric["val_loss"] is not None and metric["val_loss"] < best_loss
         if improved:
             best_loss, best_epoch = metric["val_loss"], epoch
-        record = {"format": FORMAT, "size": options["size"], "epoch": epoch, "merges": tokenizer.merges,
+        record = {"format": FORMAT, "size": options["size"], "epoch": epoch, "merges": tokenizer.merges, "network": config,
                   "lexicon": lexicon, "model": model.state_dict(), "optimizer": optimizer.state_dict(),
                   "fingerprint": fingerprint, "metric": metric, "resume_step": resume_step,
                   "partial_loss": loss_sum, "partial_tokens": tokens,
@@ -479,6 +525,9 @@ def fit(path, training, validation, options, report, cancelled, on_checkpoint, f
             loss.backward()
             norm = nn.utils.clip_grad_norm_(model.parameters(), options["clip_norm"], error_if_nonfinite=device.type == "cpu",
                                             foreach=foreach)
+            rate = learning_rate(done + 1)
+            for group_settings in optimizer.param_groups:
+                group_settings["lr"] = rate
             optimizer.step()
             buffered.append((loss.detach(), norm, weight))
             tokens += weight
@@ -490,7 +539,7 @@ def fit(path, training, validation, options, report, cancelled, on_checkpoint, f
             if saving:
                 save_checkpoint(epoch - 1, None, step, loss_sum, tokens)
             if reporting:
-                report(done=done, total=total, batch_loss=round(loss_sum / tokens, 4),
+                report(done=done, total=total, batch_loss=round(loss_sum / tokens, 4), current_lr=rate,
                        message=f"Epoch {epoch} · step {step}" + (f"/{steps}" if steps else ""))
         loss_sum += flush_training_metrics(buffered)
         if not tokens:
@@ -559,7 +608,7 @@ def load(path, device, record=None):
                                    if isinstance(guard.get("table"), str) else {})
     except binascii.Error:
         tokenizer.fluency_guard = {}
-    model = Decoder(record["size"], len(tokenizer))
+    model = Decoder(record["size"], len(tokenizer), record.get("network"))
     model.load_state_dict(record["model"])
     return model.to(device).eval(), tokenizer, device
 

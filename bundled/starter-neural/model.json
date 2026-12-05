@@ -1,9 +1,12 @@
 {
-  "id": "starter-neural-111",
-  "name": "NUMB 1.1.1 Starter",
-  "model": "NUMB-1.1.1-Small",
+  "id": "starter-neural-112",
+  "name": "NUMB 1.1.2 Starter",
+  "model": "NUMB-1.1.2-Small",
   "options": {
     "size": "Small",
+    "network": {
+      "architecture": "gru"
+    },
     "engine": "transformer",
     "preset": "starter",
     "data_format": "auto",
@@ -12,13 +15,13 @@
     "streaming": false,
     "train_mib": 0,
     "validation_mib": 0,
-    "name": "NUMB 1.1.1 Starter",
+    "name": "NUMB 1.1.2 Starter",
     "device": "cpu",
     "device_index": -1,
     "tf32": false,
-    "workers": 4,
-    "epochs": 10,
-    "lr": 0.0008,
+    "workers": 5,
+    "epochs": 12,
+    "lr": 0.0012,
     "batch": 24,
     "validation": 0,
     "steps": 0,
@@ -37,7 +40,7 @@
   },
   "size": "Small",
   "engine": "transformer",
-  "architecture": "notai-subword-1",
+  "architecture": "gru",
   "corpus": {
     "files": [
       {
@@ -121,6 +124,7 @@
     "passages": 8148,
     "examples": 8148,
     "discord_pairs": 0,
+    "conversation_turns": 0,
     "words": 644520,
     "skipped": [],
     "skipped_total": 0,
@@ -129,80 +133,108 @@
   "metrics": [
     {
       "epoch": 1,
-      "train_loss": 1.44073,
-      "val_loss": 4.44311,
-      "tokens_per_second": 1727
+      "train_loss": 2.69628,
+      "val_loss": 4.57212,
+      "tokens_per_second": 10056
     },
     {
       "epoch": 2,
-      "train_loss": 1.21533,
-      "val_loss": 4.47565,
-      "tokens_per_second": 1762
+      "train_loss": 2.06592,
+      "val_loss": 4.89458,
+      "tokens_per_second": 10804
     },
     {
       "epoch": 3,
-      "train_loss": 1.15402,
-      "val_loss": 4.45954,
-      "tokens_per_second": 4716
+      "train_loss": 1.81975,
+      "val_loss": 4.92887,
+      "tokens_per_second": 10177
     },
     {
       "epoch": 4,
-      "train_loss": 1.11255,
-      "val_loss": 4.48162,
-      "tokens_per_second": 6055
+      "train_loss": 1.63981,
+      "val_loss": 5.02842,
+      "tokens_per_second": 11088
     },
     {
       "epoch": 5,
-      "train_loss": 1.07897,
-      "val_loss": 4.6402,
-      "tokens_per_second": 5031
+      "train_loss": 1.55278,
+      "val_loss": 5.07939,
+      "tokens_per_second": 8313
     },
     {
       "epoch": 6,
-      "train_loss": 1.05435,
-      "val_loss": 4.57606,
-      "tokens_per_second": 5199
+      "train_loss": 1.49474,
+      "val_loss": 5.07077,
+      "tokens_per_second": 10366
     },
     {
       "epoch": 7,
-      "train_loss": 1.02845,
-      "val_loss": 4.58145,
-      "tokens_per_second": 6055
+      "train_loss": 1.44134,
+      "val_loss": 5.09367,
+      "tokens_per_second": 10587
     },
     {
       "epoch": 8,
-      "train_loss": 1.00483,
-      "val_loss": 4.68611,
-      "tokens_per_second": 5584
+      "train_loss": 1.40455,
+      "val_loss": 4.97687,
+      "tokens_per_second": 7664
     },
     {
       "epoch": 9,
-      "train_loss": 0.98492,
-      "val_loss": 4.74317,
-      "tokens_per_second": 5565
+      "train_loss": 1.38138,
+      "val_loss": 5.10989,
+      "tokens_per_second": 8844
     },
     {
       "epoch": 10,
-      "train_loss": 0.96751,
-      "val_loss": 5.26726,
-      "tokens_per_second": 5427
+      "train_loss": 1.37129,
+      "val_loss": 5.08959,
+      "tokens_per_second": 9766
+    },
+    {
+      "epoch": 11,
+      "train_loss": 1.35085,
+      "val_loss": 5.18146,
+      "tokens_per_second": 9567
+    },
+    {
+      "epoch": 12,
+      "train_loss": 1.34505,
+      "val_loss": 4.9978,
+      "tokens_per_second": 9665
     }
   ],
-  "created": 1796434752.3074298,
+  "created": 1796435985.5037816,
   "training_recipe": {
     "source_bytes": 4194278,
-    "supervised_rows": 2995,
+    "supervised_rows": 2961,
     "heldout_rows": 246,
-    "base_sha256": "c0b68db17879cdc455c704af3fb5ea867f1362ff47ae2e83c0d16c0a33ed3d58",
+    "base_sha256": "9ce7409cec20a0a55904fbe554044e7ea110bc36dd1f8ec74352cb845e0455f2",
     "focused_phase": true,
-    "full_pass_rows": 9594,
-    "full_corpus_passes": 1
+    "architecture": "gru",
+    "seed_embeddings_only": false,
+    "embedding_source": "NUMB 1.1.1 Starter",
+    "full_pass_rows": 9565,
+    "full_corpus_passes": 2,
+    "focused_epochs": 12
   },
-  "params": 510913,
+  "params": 268705,
   "vocab": 1536,
   "device_used": "CPU",
-  "updated": 1796435116.849638,
+  "network": {
+    "architecture": "gru",
+    "width": 96,
+    "heads": 0,
+    "layers": 2,
+    "context": 192,
+    "vocab": 1536,
+    "dropout": 0.1,
+    "tied": true,
+    "kernel": 0,
+    "state_size": 0
+  },
+  "updated": 1796436154.312422,
   "instruction_revision": 111,
   "inference_only": true,
-  "bundled_epoch": 7
+  "bundled_epoch": 12
 }

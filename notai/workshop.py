@@ -15,9 +15,9 @@ from pathlib import Path
 
 from . import VERSION
 from .assistant import MODEL_NAME, LocalAssistant, clip
-from .config import (BASE_STYLE, CPU_THREADS, DEFAULT_ALTERATION, EFFORTS, NEURAL_FORMAT, NEURAL_SIZES,
+from .config import (ARCHITECTURES, BASE_STYLE, CPU_THREADS, DEFAULT_ALTERATION, EFFORTS, NEURAL_FORMAT, NEURAL_SIZES,
                      BUNDLED_STARTER_IDS, NEURAL_STARTER_ID, ROOT, SIZES, STARTER_BUNDLE,
-                     STARTER_ID, model_name, parameter_budget)
+                     STARTER_ID, model_name, network_config, parameter_budget)
 from .conversation import arithmetic_answer, missing_material, prompt_context, prompt_keywords, relevant_passages
 from .corpus import Corpus, scan, source_roots
 from .decoding import alteration_percent, clean_reply, edit_words, reply_shape, reply_words
@@ -58,8 +58,14 @@ def choice(values, key, default, allowed):
 
 
 def training_options(values):
+    size = choice(values, "size", "Small", SIZES)
+    network = values.get("network")
+    if "network" not in values:
+        network = {name: values[name] for name in ("architecture", "width", "layers", "context", "vocab",
+                   "dropout", "heads", "kernel", "state_size", "tied") if name in values}
     return {
-        "size": choice(values, "size", "Small", SIZES),
+        "size": size,
+        "network": network_config(size, network),
         "engine": choice(values, "engine", "statistical", {"statistical", "transformer"}),
         "preset": choice(values, "preset", "starter", {"starter", "workshop", "custom", "mixed"}),
         "data_format": choice(values, "data_format", "auto", {"auto", "text", "discord"}),
@@ -76,6 +82,8 @@ def training_options(values):
         "epochs": bounded(values, "epochs", 8, 1, 100000),
         "lr": bounded(values, "lr", .0008, .000001, .1, float),
         "batch": bounded(values, "batch", 0, 0, 1024),
+        "schedule": choice(values, "schedule", "constant", {"constant", "cosine"}),
+        "warmup": bounded(values, "warmup", 0, 0, 1000000),
         "validation": bounded(values, "validation", 10, 0, 50),
         "steps": bounded(values, "steps", 0, 0, 10000000),
         "seed": bounded(values, "seed", 42, 0, 2**32 - 1),
@@ -132,12 +140,17 @@ def split_passages(passages, percent, seed):
         rng.shuffle(shuffled)
         return shuffled, []
     wanted = min(len(shuffled) - 1, max(1, round(len(shuffled) * percent / 100)))
-    if not any(item.dialogue_block is not None for item in shuffled):
+    if not any(item.dialogue_block is not None or item.conversation_group is not None for item in shuffled):
         rng.shuffle(shuffled)
         return shuffled[wanted:], shuffled[:wanted]
     blocks = {}
     for index, item in enumerate(shuffled):
-        key = (item.source, item.dialogue_block) if item.dialogue_block is not None else index
+        if item.conversation_group is not None:
+            key = (item.source, "messages", item.conversation_group)
+        elif item.dialogue_block is not None:
+            key = (item.source, "discord", item.dialogue_block)
+        else:
+            key = index
         blocks.setdefault(key, []).append(item)
     groups = list(blocks.values())
     rng.shuffle(groups)
@@ -236,7 +249,11 @@ class Workshop:
         return self.neural_starter() if self.neural_ready() else STARTER_ID
 
     def info(self):
-        return {"version": VERSION, "sizes": {size: {**spec, "params": parameter_budget(spec)}
+        starter = self.manifest(self.neural_starter()) if self.neural_ready() else None
+        return {"version": VERSION, "architectures": ARCHITECTURES,
+                "starter_network": network_config(starter["size"], starter.get("network") or
+                                                   starter.get("options", {}).get("network")) if starter else None,
+                "sizes": {size: {**spec, "params": parameter_budget(spec)}
                                               for size, spec in NEURAL_SIZES.items()},
                 "efforts": EFFORTS, "base_system": BASE_STYLE, "default_alteration": DEFAULT_ALTERATION,
                 "data_folder": str(ROOT / "my-data"),
@@ -342,7 +359,7 @@ class Workshop:
                 if old.get("inference_only"):
                     raise ValueError("Downloaded inference weights do not include optimizer state for resuming training.")
                 if old["engine"] != "transformer" or not (self.path(resume) / "latest.pt").is_file():
-                    raise ValueError("Resume requires a saved Transformer checkpoint.")
+                    raise ValueError("Resume requires a saved neural checkpoint.")
                 original = old["options"]
                 for key in ("preset", "folder", "max_mib", "engine", "size", "name", "validation"):
                     options[key] = original[key]
@@ -353,16 +370,22 @@ class Workshop:
                 options["initialization"] = original.get("initialization", "scratch")
                 options["data_format"] = original.get("data_format", "text")
                 options["index_passages"] = original.get("index_passages", True)
+                options["network"] = network_config(original["size"], old.get("network") or original.get("network"))
                 identifier = resume
             if options["streaming"] and options["data_format"] == "discord":
                 raise ValueError("Turn off streaming to train on Discord reply pairs.")
             if options["data_format"] == "discord" and options["engine"] != "transformer":
-                raise ValueError("Select the Transformer engine for Discord reply training.")
+                raise ValueError("Select the neural engine for Discord reply training.")
             if options["engine"] == "transformer" and not importlib.util.find_spec("torch"):
-                raise ValueError("Install PyTorch to use the Transformer engine. See README.md.")
+                raise ValueError("Install PyTorch to use the neural engine. See README.md.")
             if options["engine"] == "transformer" and options["initialization"] == "starter" and not resume:
                 if options["size"] != "Small" or not self.neural_ready():
-                    raise ValueError("The starter checkpoint can initialize a Small Transformer.")
+                    raise ValueError("The bundled Starter is a Small model. Choose Small to fine-tune it.")
+                starter = self.manifest(self.neural_starter())
+                original_shape = network_config(starter["size"], starter.get("network") or
+                                                starter.get("options", {}).get("network"))
+                if options["network"] != original_shape:
+                    raise ValueError("Starting weights must match the Starter architecture. Use random weights for a different shape.")
             identifier = identifier or f"{options['size'].lower()}-{uuid.uuid4().hex[:8]}"
             self.cancel.clear()
             self.job = {"status": "running", "id": identifier, "started": time.time(), "done": 0, "total": 0,
@@ -440,7 +463,7 @@ class Workshop:
                 record["updated"] = time.time()
                 state = self.status()
                 for key in ("device_used", "params", "vocab", "precision", "validation_passages", "train_sequences", "batch_used",
-                            "architecture", "best_epoch", "best_val_loss"):
+                            "architecture", "network", "best_epoch", "best_val_loss"):
                     if key in state:
                         record[key] = state[key]
                 write_json(model_dir / "model.json", record)
@@ -665,7 +688,7 @@ class Workshop:
                 method = "Statistical generation"
             else:
                 if not TORCH_GATE.acquire(blocking=False):
-                    raise ValueError("The Transformer is training. Grounded mode is available while it runs.")
+                    raise ValueError("A neural model is training. Grounded mode is available while it runs.")
                 try:
                     from .transformer import generate, load_for_chat
                     checkpoint = path / "latest.pt"
@@ -814,6 +837,7 @@ class Workshop:
         guard = {}
         fluency = {}
         request_topics = set()
+        all_keywords = set()
         if opts["mode"] == "Generate" and instruction:
             query, notes = prompt_context(prompt)
         clarification = opts["mode"] != "Generate" and missing_material(prompt, history)
@@ -859,6 +883,7 @@ class Workshop:
                         notes += found["body"]
         if notes:
             query, notes = self.focus_decoder_context(query, notes, instruction)
+        suggestion = bool(re.search(r"\b(?:do with|reuse|ideas|ways.{0,30}use)\b", query, re.I))
         query_words = set(key_terms(query))
         topic_words = query_words | set(key_terms(notes))
 
@@ -878,7 +903,7 @@ class Workshop:
             words = key_terms(text)
             anchors = keyword_sources.get(text)
             normalized = set(prompt_keywords(text))
-            contextual_pronoun = (bool(anchors) and keyword_confidence.get(text, -10) > -.12 and
+            contextual_pronoun = (suggestion and bool(anchors) and keyword_confidence.get(text, -10) > -.12 and
                                   bool(re.match(r"^(?:\S+\s+){1,2}(?:it|them)\b", text, re.I)))
             if anchors and not anchors.intersection(normalized) and not contextual_pronoun:
                 return False
@@ -891,6 +916,8 @@ class Workshop:
                 return bool({"hello", "notai", "help", "welcome", "thank", "hi", "hey"} & set(terms(text)) or
                             re.match(r"(?:hi|hey|hello|you.re welcome)\b", text, re.I))
             if request_topics and not request_topics.intersection(normalized) and not contextual_pronoun:
+                return False
+            if guard and not notes and len(all_keywords) >= 3 and not all_keywords.intersection(normalized) and not contextual_pronoun:
                 return False
             if contextual_pronoun or (guard and anchors and anchors.intersection(normalized) and
                                      keyword_confidence.get(text, -10) > -.38):
@@ -920,7 +947,7 @@ class Workshop:
         if emit:
             emit("status", "NOTAI is generating and checking a draft…")
         if not TORCH_GATE.acquire(blocking=False):
-            raise ValueError("The Transformer is training. Grounded mode is available while it runs.")
+            raise ValueError("A neural model is training. Grounded mode is available while it runs.")
         try:
             import torch
             from .transformer import choose_device, device_label
@@ -963,7 +990,12 @@ class Workshop:
                 from .neural import choose_keyword_views, decode, prompt_preferences
                 guard = getattr(self.loaded[1][1], "fluency_guard", {})
                 if guard and not notes:
-                    request_topics.update(set(prompt_keywords(query)) & self.loaded[1][1].topic_priority.keys())
+                    priority = self.loaded[1][1].topic_priority
+                    all_keywords.update(prompt_keywords(query))
+                    identified = all_keywords & priority.keys()
+                    if identified:
+                        high = max(priority[word] for word in identified)
+                        request_topics.update(word for word in identified if priority[word] >= high * .85)
                 system = "" if (dialogue or instruction) and opts["system"] == BASE_STYLE else opts["system"]
                 result = decode(self.loaded[1], query, history, system, notes, opts, number,
                                 transcript=transcript, dialogue=dialogue, stable=bool(guard))
@@ -973,7 +1005,7 @@ class Workshop:
                         and not re.search(r"\b(?:don't|not|never|without|only|exactly|pretend|write|draft)\b", query, re.I)):
                     words = prompt_keywords(query)
                     views = [(view, view) for view in choose_keyword_views(self.loaded[1], words, min(2, number))]
-                    if guard and re.search(r"\b(?:do with|reuse|ideas|ways.{0,30}use)\b", query, re.I):
+                    if guard and suggestion:
                         candidates = [left + " " + right for left, right in zip(words, words[1:])
                                       if left in request_topics and right in request_topics]
                         choices = list(dict.fromkeys(reversed(candidates)))[:min(2, number)]
@@ -1030,12 +1062,14 @@ class Workshop:
         text, produced = max(candidates, key=lambda sample: (
             max(-1, draft_score(sample[0], query)) + len(set(key_terms(sample[0])) & topic_words) * .5 +
             sum(value * weight for value, weight in zip(preferences.get(sample[0], (0, 0)), (1.3, .45))) +
-            max(0, 1 + keyword_confidence.get(sample[0], -10)) * 3 + fluency.get(sample[0], 0) * 2))
+            max(0, 1 + keyword_confidence.get(sample[0], -10)) * 3 + fluency.get(sample[0], 0) * 2 +
+            (2 if guard and suggestion and request_topics.intersection(prompt_keywords(sample[0])) else 0)))
         return {"text": text, "completion_tokens": produced, "generator_size": generator["size"],
                 "generator_id": generator["id"], "sources": [], "context_sources": self.reference_list(refs),
                 "looked_at": looked_at, "drafts": number, "decoding": "checked" if accepted else "draft",
                 "needs_context": not accepted,
-                "method": "NOTAI Transformer generation" if accepted else "Unverified model draft", **actual_compute}
+                "method": (f"NUMB {ARCHITECTURES.get(generator.get('network', {}).get('architecture'), 'Transformer')} generation"
+                           if accepted else "Unverified model draft"), **actual_compute}
 
     @staticmethod
     def focus_decoder_context(query, notes, instruction=False):

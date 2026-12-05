@@ -38,6 +38,8 @@ class Passage:
     system: str = ""
     aliases: tuple = ()
     dialogue_block: int | None = None
+    history: tuple = ()
+    conversation_group: int | None = None
 
 
 @dataclass
@@ -53,6 +55,7 @@ class Corpus:
             "passages": len(self.passages),
             "examples": sum(bool(p.question) for p in self.passages),
             "discord_pairs": sum(p.dialogue_block is not None for p in self.passages),
+            "conversation_turns": sum(p.conversation_group is not None for p in self.passages),
             "words": sum(f["words"] for f in self.files),
             "skipped": self.skipped[:30],
             "skipped_total": len(self.skipped),
@@ -206,6 +209,28 @@ def discord_passages(text, source, title, cancelled):
         previous = (stamp, speaker, message)
 
 
+def message_examples(messages, source, title, group):
+    history = []
+    system = ""
+    for turn in messages if isinstance(messages, list) else ():
+        if not isinstance(turn, dict) or not isinstance(turn.get("content"), str):
+            continue
+        role, body = turn.get("role"), turn["content"].strip()
+        if not body:
+            continue
+        if role == "system":
+            system = body[:8000]
+        elif role == "user":
+            history.append((role, body[:16000]))
+        elif role == "assistant":
+            if history and history[-1][0] == "user":
+                prompt = history[-1][1]
+                for part in pieces(body):
+                    yield Passage(source, title, part, prompt, system,
+                                  history=tuple(history[-7:-1]), conversation_group=group)
+            history.append((role, body[:16000]))
+
+
 def parse_training_text(text, source, title, suffix, data_format="text", cancelled=lambda: False):
     if data_format == "discord" or (data_format == "auto" and suffix in {".txt", ".log", ""}
                                     and sum(bool(DISCORD_LINE.match(line)) for line in text[:32768].splitlines()) >= 3):
@@ -217,7 +242,9 @@ def parse_training_text(text, source, title, suffix, data_format="text", cancell
             raise ValueError("No Discord reply pairs found. Expected [DD/MM/YYYY HH:MM] name: message.")
     if suffix in {".jsonl", ".ndjson"}:
         rows = []
-        for line in text.splitlines():
+        for line_number, line in enumerate(text.splitlines(), 1):
+            if cancelled():
+                raise InterruptedError("Training data scan stopped.")
             if not line.strip():
                 continue
             try:
@@ -226,6 +253,9 @@ def parse_training_text(text, source, title, suffix, data_format="text", cancell
                 break
             if not isinstance(row, dict):
                 break
+            if "messages" in row:
+                rows.extend(message_examples(row["messages"], source, title, line_number))
+                continue
             prompt = row.get("instruction", row.get("prompt"))
             answer = row.get("response", row.get("answer"))
             if not isinstance(prompt, str) or not isinstance(answer, str) or not prompt.strip() or not answer.strip():
@@ -328,7 +358,7 @@ def scan(preset, folder, max_mib=8, cancelled=lambda: False, progress=lambda _: 
                                                      suffix, data_format, cancelled))
                     accepted = 0
                     for item in items:
-                        key = (item.question.casefold(), " ".join(item.text.casefold().split()))
+                        key = (item.question.casefold(), " ".join(item.text.casefold().split()), item.history)
                         if not key[1] or key in seen_passages:
                             continue
                         seen_passages.add(key)
@@ -342,6 +372,8 @@ def scan(preset, folder, max_mib=8, cancelled=lambda: False, progress=lambda _: 
                 seen_files.add(digest)
                 if any(item.dialogue_block is not None for item in items):
                     fingerprint.update(b"discord-replies-v1\0")
+                if any(item.conversation_group is not None for item in items):
+                    fingerprint.update(b"conversation-messages-v1\0")
                 fingerprint.update(json.dumps([source, digest], ensure_ascii=False).encode("utf-8"))
                 files.append({"path": source, "words": len(text.split()), "passages": accepted, "bytes": len(raw),
                               "sampled": sampled})

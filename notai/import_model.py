@@ -12,7 +12,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from .config import SIZES, model_name
+from .config import SIZES, model_name, network_config
 from .lexical import terms
 from .workshop import checkpoint_format, write_json
 
@@ -91,6 +91,13 @@ def copy_checkpoints(source, destination, manifest):
                 load_for_chat(target, "cpu", weights)
             else:
                 load(target, torch.device("cpu"), weights)
+                network = network_config(weights["size"], weights.get("network"))
+                if filename == "latest.pt":
+                    manifest.update(network=network, architecture=network["architecture"])
+                    if isinstance(manifest.get("options"), dict):
+                        manifest["options"]["network"] = network
+                elif manifest.get("network") and manifest["network"] != network:
+                    raise ValueError("The best checkpoint uses a different decoder shape.")
         except (RuntimeError, ValueError, KeyError, TypeError, IndexError, EOFError, pickle.UnpicklingError) as exc:
             raise ValueError(f"{filename} could not be loaded as a supported weights-only checkpoint. "
                              "If it was saved by an older GPU backend, re-save it in your original installation first.") from exc
