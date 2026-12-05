@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 from .config import BASE_STYLE, CPU_THREADS, NEURAL_STARTER_ID, STARTER_BUNDLE
 from .conversation import prompt_context
 from .decoding import clean_reply, reply_words
+from .fluency import complete_draft, draft_fluency
 from .directory import announce, valid_url
 from .lexical import draft_score
 from .workshop import MODEL_ID, checkpoint_format, chat_options
@@ -57,7 +58,7 @@ class SharedModel:
 
         torch.set_num_threads(min(CPU_THREADS, 4))
         record = torch.load(path, map_location="cpu", weights_only=True)
-        self.instruction = record.get("instruction_revision") == 11
+        self.instruction = record.get("instruction_revision") in {11, 111}
         self.modern = checkpoint_format(record) != "legacy"
         if self.modern:
             from .neural import load
@@ -74,11 +75,17 @@ class SharedModel:
             from .neural import decode, prompt_preferences
 
             query, notes = prompt_context(prompt) if self.instruction else (prompt, "")
-            drafts = decode(self.loaded, query, history, system, notes, options, 2, dialogue=self.dialogue)
+            guard = getattr(self.loaded[1], "fluency_guard", {})
+            drafts = decode(self.loaded, query, history, system, notes, options, 2,
+                            dialogue=self.dialogue, stable=bool(guard))
             if force_reply and not any(reply_words(text) for text, _ in drafts):
                 drafts = decode(self.loaded, query, history, system, notes, options, 2,
                                 dialogue=self.dialogue, constrain_words=False)
+            drafts = [(complete_draft(guard, text), count) for text, count in drafts]
             candidates = [text for text, _ in drafts]
+            if guard and not force_reply:
+                candidates = [text for text in candidates if (score := draft_fluency(guard, text)) is None
+                              or score >= guard["threshold"]]
             preferences = prompt_preferences(self.loaded, query, history, system, drafts) if self.instruction and not notes else {}
         else:
             from .transformer import generate

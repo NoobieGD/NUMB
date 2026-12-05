@@ -16,11 +16,12 @@ from pathlib import Path
 from . import VERSION
 from .assistant import MODEL_NAME, LocalAssistant, clip
 from .config import (BASE_STYLE, CPU_THREADS, DEFAULT_ALTERATION, EFFORTS, NEURAL_FORMAT, NEURAL_SIZES,
-                     LEGACY_NEURAL_STARTER_ID, NEURAL_STARTER_ID, ROOT, SIZES, STARTER_BUNDLE,
+                     BUNDLED_STARTER_IDS, NEURAL_STARTER_ID, ROOT, SIZES, STARTER_BUNDLE,
                      STARTER_ID, model_name, parameter_budget)
 from .conversation import arithmetic_answer, missing_material, prompt_context, prompt_keywords, relevant_passages
 from .corpus import Corpus, scan, source_roots
 from .decoding import alteration_percent, clean_reply, edit_words, reply_shape, reply_words
+from .fluency import complete_draft, draft_fluency
 from .stream_data import stream_splits
 from .lexical import (apply_prefix, build_index, draft_score, format_draft, lexical_drafts, open_index,
                       preferences, rank_passages, terms)
@@ -210,7 +211,10 @@ class Workshop:
                 (bundle / filename).is_file() for filename in files):
             manifest = json.loads((bundle / "model.json").read_text(encoding="utf-8"))
             if manifest.get("id") != NEURAL_STARTER_ID:
-                installed = self.path(LEGACY_NEURAL_STARTER_ID)
+                identifier = manifest.get("id")
+                if identifier not in BUNDLED_STARTER_IDS:
+                    return
+                installed = self.path(identifier)
                 if all((installed / filename).is_file() for filename in files):
                     return
             installed.mkdir(exist_ok=True)
@@ -224,7 +228,7 @@ class Workshop:
         return importlib.util.find_spec("torch") is not None and self.neural_starter() is not None
 
     def neural_starter(self):
-        return next((identifier for identifier in (NEURAL_STARTER_ID, LEGACY_NEURAL_STARTER_ID)
+        return next((identifier for identifier in BUNDLED_STARTER_IDS
                      if (self.path(identifier) / "latest.pt").is_file()
                      and (self.path(identifier) / "model.json").is_file()), None)
 
@@ -332,7 +336,7 @@ class Workshop:
             if self.job["status"] in {"running", "stopping"}:
                 raise ValueError("A training run is already active.")
             if resume:
-                if resume in {NEURAL_STARTER_ID, LEGACY_NEURAL_STARTER_ID}:
+                if resume in BUNDLED_STARTER_IDS:
                     raise ValueError("Fine-tune a new copy of the bundled decoder from the Train view.")
                 old = self.manifest(resume)
                 if old.get("inference_only"):
@@ -806,7 +810,10 @@ class Workshop:
         preferences = {}
         keyword_confidence = {}
         keyword_sources = {}
-        instruction = generator.get("instruction_revision") == 11
+        instruction = generator.get("instruction_revision") in {11, 111}
+        guard = {}
+        fluency = {}
+        request_topics = set()
         if opts["mode"] == "Generate" and instruction:
             query, notes = prompt_context(prompt)
         clarification = opts["mode"] != "Generate" and missing_material(prompt, history)
@@ -863,12 +870,17 @@ class Workshop:
             seq = reply_words(text)
             if not reply_shape(text) or (seq == query_sequence and not social):
                 return False
+            if text in fluency and fluency[text] < guard["threshold"]:
+                return False
             if any(tuple(seq) == ref or len(seq) >= 4 and " ".join(seq) in " ".join(ref)
                    for ref in reference_words):
                 return False
             words = key_terms(text)
             anchors = keyword_sources.get(text)
-            if anchors and not anchors.intersection(prompt_keywords(text)):
+            normalized = set(prompt_keywords(text))
+            contextual_pronoun = (bool(anchors) and keyword_confidence.get(text, -10) > -.12 and
+                                  bool(re.match(r"^(?:\S+\s+){1,2}(?:it|them)\b", text, re.I)))
+            if anchors and not anchors.intersection(normalized) and not contextual_pronoun:
                 return False
             if clarification:
                 return "question" in words and bool({"send", "paste", "share", "tell"} & set(words))
@@ -878,6 +890,11 @@ class Workshop:
             if social:
                 return bool({"hello", "notai", "help", "welcome", "thank", "hi", "hey"} & set(terms(text)) or
                             re.match(r"(?:hi|hey|hello|you.re welcome)\b", text, re.I))
+            if request_topics and not request_topics.intersection(normalized) and not contextual_pronoun:
+                return False
+            if contextual_pronoun or (guard and anchors and anchors.intersection(normalized) and
+                                     keyword_confidence.get(text, -10) > -.38):
+                return True
             if dialogue and yes_no and seq[0] in {"yes", "no", "sure", "yeah", "nah", "maybe", "yep", "nope"}:
                 return True
             if instruction and len(seq) == 1 and set(seq) & (topic_words | set(reply_words(notes))):
@@ -896,7 +913,8 @@ class Workshop:
                     and len(overlap) / len(set(words)) >= (.40 if notes else .22))
 
         def unsupported(count=0):
-            text = "This checkpoint didn’t generate a usable reply for that prompt."
+            text = ("I couldn’t form a clear answer to that. Could you rephrase it or add a little context?"
+                    if instruction else "This checkpoint didn’t generate a usable reply for that prompt.")
             return {"text": text, "needs_context": True, "sources": [], "context_sources": self.reference_list(refs),
                     "looked_at": looked_at, "drafts": count, "method": "No usable model reply"}
         if emit:
@@ -925,6 +943,7 @@ class Workshop:
                 number = 1
 
             def sample_on(target):
+                nonlocal guard
                 version = (checkpoint, checkpoint.stat().st_mtime_ns, target)
                 if self.loaded is None or self.loaded[0] != version:
                     self.loaded = None
@@ -942,26 +961,46 @@ class Workshop:
                     return [(clean_reply(text), None) for text in generate(self.loaded[1], query, history,
                              opts["system"], [notes] if notes else [], opts, number) if text]
                 from .neural import choose_keyword_views, decode, prompt_preferences
+                guard = getattr(self.loaded[1][1], "fluency_guard", {})
+                if guard and not notes:
+                    request_topics.update(set(prompt_keywords(query)) & self.loaded[1][1].topic_priority.keys())
                 system = "" if (dialogue or instruction) and opts["system"] == BASE_STYLE else opts["system"]
                 result = decode(self.loaded[1], query, history, system, notes, opts, number,
-                                transcript=transcript, dialogue=dialogue)
-                if (instruction and not notes and not history and opts["system"] in {"", BASE_STYLE}
+                                transcript=transcript, dialogue=dialogue, stable=bool(guard))
+                result = [(complete_draft(guard, text), count) for text, count in result]
+                follow_up = history and re.search(r"\b(?:that|those|them|earlier|above|same|again)\b", query, re.I)
+                if (instruction and not notes and not follow_up and opts["system"] in {"", BASE_STYLE}
                         and not re.search(r"\b(?:don't|not|never|without|only|exactly|pretend|write|draft)\b", query, re.I)):
                     words = prompt_keywords(query)
-                    for view in choose_keyword_views(self.loaded[1], words, min(2, number)) if len(words) >= 2 else ():
-                        if view == query.casefold():
+                    views = [(view, view) for view in choose_keyword_views(self.loaded[1], words, min(2, number))]
+                    if guard and re.search(r"\b(?:do with|reuse|ideas|ways.{0,30}use)\b", query, re.I):
+                        candidates = [left + " " + right for left, right in zip(words, words[1:])
+                                      if left in request_topics and right in request_topics]
+                        choices = list(dict.fromkeys(reversed(candidates)))[:min(2, number)]
+                        if not choices and views:
+                            choices.append(views[0][0])
+                        for topic in choices:
+                            article = "an" if topic[0] in "aeiou" else "a"
+                            views.append((topic, f"What can I do with {article} {topic}?"))
+                    for view, phrasing in views:
+                        if phrasing == query.casefold():
                             continue
-                        alternatives = decode(self.loaded[1], view, (), "", "", {**opts, "temperature": 0}, 1)
-                        for text, score in prompt_preferences(self.loaded[1], view, (), "", alternatives).items():
-                            keyword_confidence[text] = score[0]
+                        alternatives = decode(self.loaded[1], phrasing, (), "", "", {**opts, "temperature": 0}, 1)
+                        alternatives = [(complete_draft(guard, text), count) for text, count in alternatives]
+                        for text, score in prompt_preferences(self.loaded[1], phrasing, (), "", alternatives).items():
+                            keyword_confidence[text] = max(score[0], keyword_confidence.get(text, -10))
                             keyword_sources.setdefault(text, set()).update(view.split())
                         result.extend(alternatives)
                 if opts["force_reply"] and not any(edit_words(text) for text, _ in result):
                     retry = {**opts, "temperature": max(.3, opts["temperature"])}
                     result = decode(self.loaded[1], query, history, system, notes, retry, 2,
-                                    transcript=transcript, dialogue=dialogue, constrain_words=False)
+                                    transcript=transcript, dialogue=dialogue, constrain_words=False, stable=bool(guard))
                 if instruction and not notes:
                     preferences.update(prompt_preferences(self.loaded[1], query, history, system, result))
+                for text, _ in result:
+                    score = draft_fluency(guard, text)
+                    if score is not None:
+                        fluency[text] = score
                 return result
 
             if not fallback:
@@ -991,7 +1030,7 @@ class Workshop:
         text, produced = max(candidates, key=lambda sample: (
             max(-1, draft_score(sample[0], query)) + len(set(key_terms(sample[0])) & topic_words) * .5 +
             sum(value * weight for value, weight in zip(preferences.get(sample[0], (0, 0)), (1.3, .45))) +
-            max(0, 1 + keyword_confidence.get(sample[0], -10)) * 3))
+            max(0, 1 + keyword_confidence.get(sample[0], -10)) * 3 + fluency.get(sample[0], 0) * 2))
         return {"text": text, "completion_tokens": produced, "generator_size": generator["size"],
                 "generator_id": generator["id"], "sources": [], "context_sources": self.reference_list(refs),
                 "looked_at": looked_at, "drafts": number, "decoding": "checked" if accepted else "draft",

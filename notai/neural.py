@@ -1,3 +1,5 @@
+import base64
+import binascii
 import contextlib
 from itertools import islice
 import math
@@ -551,6 +553,12 @@ def load(path, device, record=None):
     tokenizer = Subwords(record["merges"])
     tokenizer.lexicon = record.get("lexicon", [])
     tokenizer.topic_priority = record.get("topic_priority", {})
+    guard = record.get("fluency_guard") or {}
+    try:
+        tokenizer.fluency_guard = ({**guard, "table": base64.b64decode(guard["table"], validate=True)}
+                                   if isinstance(guard.get("table"), str) else {})
+    except binascii.Error:
+        tokenizer.fluency_guard = {}
     model = Decoder(record["size"], len(tokenizer))
     model.load_state_dict(record["model"])
     return model.to(device).eval(), tokenizer, device
@@ -603,14 +611,17 @@ def choose_keyword_views(loaded, keywords, count):
     ends = torch.stack([hidden[i, len(row) - 1] for i, row in enumerate(rows)])
     probs = F.softmax(model.logits(ends).float(), dim=-1)[:, BYTE:]
     strength = probs.max(dim=1).values.tolist()
-    ranked = [value * max(weights.get(word, 1) for word in view.split()) for value, view in zip(strength, views)]
-    return [view for view, score in sorted(zip(views, ranked), key=lambda row: row[1], reverse=True)[:count]
-            if score >= .35]
+    ranked = [(view, value * max(weights.get(word, 1) for word in view.split()))
+              for value, view in zip(strength, views) if value >= .30]
+    ordered = [view for view, _ in sorted(ranked, key=lambda row: row[1], reverse=True)]
+    if len(words) <= 2:
+        ordered = [views[0], *ordered]
+    return list(dict.fromkeys(ordered))[:count]
 
 
 @torch.no_grad()
 def decode(loaded, prompt, history, system, evidence, options, count, accept=None, transcript=False,
-           dialogue=False, constrain_words=True):
+           dialogue=False, constrain_words=True, stable=False):
     model, tokenizer, device = loaded
     conversation = tuple((turn["role"], turn["text"]) for turn in history)
     primary = pack_prefix(tokenizer, model.context, prompt, evidence, system, conversation)
@@ -734,7 +745,9 @@ def decode(loaded, prompt, history, system, evidence, options, count, accept=Non
             if not math.isfinite(float(values[0])):
                 break
             temperature = min(.75, options["temperature"])
-            if draft and temperature:
+            if stable and 0 < temperature <= .35:
+                temperature = 0 if draft == 0 else min(.48, temperature + .035 * (draft - 1))
+            elif draft and temperature:
                 temperature = min(.8, temperature + .10 * (draft % 4))
             if not temperature:
                 token = int(indices[0])

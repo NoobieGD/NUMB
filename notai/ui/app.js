@@ -42,7 +42,7 @@ let appearance = {...defaults};
 const profileFields = ["engine", "size", "device", "device_index", "workers", "initialization", "epochs", "lr", "batch",
     "validation", "steps", "seed", "mixed_precision", "tf32", "optimizer", "weight_decay", "clip_norm",
     "validate_every", "validation_batches", "checkpoint_every", "patience", "index_passages"];
-const bundledModels = ["starter-small", "starter-native", "starter-neural", "starter-neural-11"];
+const bundledModels = ["starter-small", "starter-native", "starter-neural", "starter-neural-11", "starter-neural-111"];
 function modelTitle(model) {
     const name = model.name.replace(/^NOTAI(?=[ -])/, "NUMB");
     return model.id.startsWith("starter-neural") ? name + " (pretrained)" : name;
@@ -551,7 +551,7 @@ async function reloadChats() {
 function openModel(identifier) {
     $("model-select").value = identifier;
     remember("model", identifier);
-    if (identifier === "starter-neural-11") {
+    if (identifier.startsWith("starter-neural") && bundledModels.includes(identifier)) {
         $("chat-engine").value = "trained";
         $("mode").value = "Generate";
         saveSettings();
@@ -576,6 +576,9 @@ function renderModels() {
         const panel = node("details");
         panel.append(node("summary", "", "Run details"), node("p", "hint", "ID " + model.id),
                      node("p", "hint", model.corpus.files.length + " files · " + model.corpus.examples + " prompt examples"));
+        if (model.training_recipe?.source_bytes) {
+            panel.append(node("p", "hint", (model.training_recipe.source_bytes / 1048576).toFixed(2) + " MiB starter text"));
+        }
         if (model.params) panel.append(node("p", "hint", formatNumber.format(model.params) + " parameters · " + model.device_used));
         if (model.transitions) panel.append(node("p", "hint", formatNumber.format(model.transitions) + " learned transitions"));
         const latest = model.metrics.at(-1);
@@ -1298,14 +1301,14 @@ async function init() {
         }
         remember("generate-from-weights-default", true);
     }
-    if (state.info.default_model === "starter-neural-11" && !stored("native-starter-11", false)) {
+    if (state.info.default_model === "starter-neural-111" && !stored("native-starter-111", false)) {
         if (bundledModels.includes(stored("model", state.info.default_model))) {
             $("chat-engine").value = "trained";
             $("mode").value = "Generate";
             if (values.temperature === undefined || Number(values.temperature) === .35) $("temperature").value = ".25";
             saveSettings();
         }
-        remember("native-starter-11", true);
+        remember("native-starter-111", true);
     }
     if (values.system === undefined) $("system").value = state.info.base_system;
     $("folder").placeholder = "One folder per line, or use Add folder";

@@ -115,4 +115,8 @@ def prompt_keywords(prompt):
     prompt = re.sub(r"\bmic\b", "microphone", prompt, flags=re.I)
     prompt = re.sub(r"\bvocabulary\b", "words", prompt, flags=re.I)
     prompt = re.sub(r"\blivestream\b", "stream", prompt, flags=re.I)
-    return [word for word in terms(prompt) if len(word) >= 3]
+    prompt = re.sub(r"\b(?:plushie|stuffed animal|stuffed toy|stuffed bear|soft toy)\b", "plush toy", prompt, flags=re.I)
+    prompt = re.sub(r"\bplush\b(?!\s+toy\b)", "plush toy", prompt, flags=re.I)
+    return [word for word in terms(prompt) if len(word) >= 3 and word not in {
+        "check", "choose", "decide", "best", "suggest", "give", "find", "take", "look", "start",
+    }]

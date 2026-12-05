@@ -1,7 +1,7 @@
 {
-  "id": "starter-neural-11",
-  "name": "NUMB 1.1 Starter",
-  "model": "NUMB-1.1-Small",
+  "id": "starter-neural-111",
+  "name": "NUMB 1.1.1 Starter",
+  "model": "NUMB-1.1.1-Small",
   "options": {
     "size": "Small",
     "engine": "transformer",
@@ -12,17 +12,17 @@
     "streaming": false,
     "train_mib": 0,
     "validation_mib": 0,
-    "name": "NUMB 1.1 Starter",
+    "name": "NUMB 1.1.1 Starter",
     "device": "cpu",
     "device_index": -1,
     "tf32": false,
     "workers": 4,
-    "epochs": 14,
-    "lr": 0.001,
-    "batch": 16,
+    "epochs": 10,
+    "lr": 0.0008,
+    "batch": 24,
     "validation": 0,
     "steps": 0,
-    "seed": 71,
+    "seed": 11001,
     "max_mib": 8,
     "mixed_precision": true,
     "initialization": "scratch",
@@ -76,6 +76,13 @@
         "sampled": false
       },
       {
+        "path": "starter/06-everyday-objects.txt",
+        "words": 784,
+        "passages": 19,
+        "bytes": 3936,
+        "sampled": false
+      },
+      {
         "path": "starter/dolly-brainstorming.jsonl",
         "words": 86911,
         "passages": 1400,
@@ -87,6 +94,13 @@
         "words": 55258,
         "passages": 477,
         "bytes": 335668,
+        "sampled": false
+      },
+      {
+        "path": "starter/dolly-extra-qa.jsonl",
+        "words": 172705,
+        "passages": 1662,
+        "bytes": 1155946,
         "sampled": false
       },
       {
@@ -104,77 +118,91 @@
         "sampled": false
       }
     ],
-    "passages": 6467,
-    "examples": 6467,
+    "passages": 8148,
+    "examples": 8148,
     "discord_pairs": 0,
-    "words": 471031,
+    "words": 644520,
     "skipped": [],
     "skipped_total": 0,
-    "fingerprint": "1a2c63a7f5198947cd2560b42edcfd1626810bde8821f92e425a4fa9a7d0f963"
+    "fingerprint": "42381e7838bdc193de435aa6932b3a0fbcbeed2a22b2810399cf7649907e161b"
   },
   "metrics": [
     {
       "epoch": 1,
-      "train_loss": 0.58787,
-      "val_loss": 4.85965,
-      "tokens_per_second": 3776
+      "train_loss": 1.44073,
+      "val_loss": 4.44311,
+      "tokens_per_second": 1727
     },
     {
       "epoch": 2,
-      "train_loss": 0.51368,
-      "val_loss": 5.01123,
-      "tokens_per_second": 3876
+      "train_loss": 1.21533,
+      "val_loss": 4.47565,
+      "tokens_per_second": 1762
     },
     {
       "epoch": 3,
-      "train_loss": 0.48847,
-      "val_loss": 4.90897,
-      "tokens_per_second": 3944
+      "train_loss": 1.15402,
+      "val_loss": 4.45954,
+      "tokens_per_second": 4716
     },
     {
       "epoch": 4,
-      "train_loss": 0.466,
-      "val_loss": 5.14957,
-      "tokens_per_second": 4219
+      "train_loss": 1.11255,
+      "val_loss": 4.48162,
+      "tokens_per_second": 6055
     },
     {
       "epoch": 5,
-      "train_loss": 0.46682,
-      "val_loss": 5.32505,
-      "tokens_per_second": 4155
+      "train_loss": 1.07897,
+      "val_loss": 4.6402,
+      "tokens_per_second": 5031
     },
     {
       "epoch": 6,
-      "train_loss": 0.45243,
-      "val_loss": 5.31778,
-      "tokens_per_second": 3954
+      "train_loss": 1.05435,
+      "val_loss": 4.57606,
+      "tokens_per_second": 5199
     },
     {
       "epoch": 7,
-      "train_loss": 0.44926,
-      "val_loss": 5.35763,
-      "tokens_per_second": 3954
+      "train_loss": 1.02845,
+      "val_loss": 4.58145,
+      "tokens_per_second": 6055
     },
     {
       "epoch": 8,
-      "train_loss": 0.43158,
-      "val_loss": 5.32209,
-      "tokens_per_second": 4014
+      "train_loss": 1.00483,
+      "val_loss": 4.68611,
+      "tokens_per_second": 5584
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.98492,
+      "val_loss": 4.74317,
+      "tokens_per_second": 5565
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.96751,
+      "val_loss": 5.26726,
+      "tokens_per_second": 5427
     }
   ],
-  "created": 1796433656.5644495,
+  "created": 1796434752.3074298,
   "training_recipe": {
-    "base": "NUMB 1.0 Starter",
-    "train_examples": 2713,
-    "heldout_examples": 274,
+    "source_bytes": 4194278,
+    "supervised_rows": 2995,
+    "heldout_rows": 246,
+    "base_sha256": "c0b68db17879cdc455c704af3fb5ea867f1362ff47ae2e83c0d16c0a33ed3d58",
     "focused_phase": true,
-    "training_note": "Original, generated, and Dolly examples. No external model used."
+    "full_pass_rows": 9594,
+    "full_corpus_passes": 1
   },
   "params": 510913,
   "vocab": 1536,
   "device_used": "CPU",
-  "updated": 1796433874.1115491,
-  "instruction_revision": 11,
+  "updated": 1796435116.849638,
+  "instruction_revision": 111,
   "inference_only": true,
   "bundled_epoch": 7
 }
